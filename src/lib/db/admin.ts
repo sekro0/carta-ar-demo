@@ -1,0 +1,80 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Tables, TablesUpdate } from "@/types/database";
+import { ASSET_RULES, type AssetKind, type DishInput, type TableInput, type VenueInput } from "@/lib/validators/admin";
+
+// Escrituras del panel admin: corren en el navegador con la sesión del admin; RLS exige rol admin.
+type Db = SupabaseClient<Database>;
+
+export type AdminCategory = Tables<"categories">;
+export type AdminDish = Tables<"menu_items">;
+export type AdminTable = Tables<"tables">;
+export type Venue = Tables<"venue_settings">;
+export type AdminData = { venue: Venue; categories: AdminCategory[]; dishes: AdminDish[]; tables: AdminTable[] };
+
+export async function loadAdmin(db: Db): Promise<AdminData> {
+  const [venue, categories, dishes, tables] = await Promise.all([
+    db.from("venue_settings").select("*").limit(1).single().throwOnError(),
+    db.from("categories").select("*").order("sort_order").order("name").throwOnError(),
+    db.from("menu_items").select("*").order("sort_order").order("name").throwOnError(),
+    db.from("tables").select("*").order("sort_order").order("code").throwOnError(),
+  ]);
+  return { venue: venue.data, categories: categories.data, dishes: dishes.data, tables: tables.data };
+}
+
+export async function saveCategory(db: Db, id: string | null, values: TablesUpdate<"categories"> & { name: string }) {
+  if (id) await db.from("categories").update(values).eq("id", id).throwOnError();
+  else await db.from("categories").insert(values).throwOnError();
+}
+
+export async function deleteCategory(db: Db, id: string) {
+  await db.from("categories").delete().eq("id", id).throwOnError();
+}
+
+export async function saveDish(db: Db, id: string | null, values: DishInput) {
+  if (id) await db.from("menu_items").update(values).eq("id", id).throwOnError();
+  else await db.from("menu_items").insert(values).throwOnError();
+}
+
+export async function setDishAvailable(db: Db, id: string, isAvailable: boolean) {
+  await db.from("menu_items").update({ is_available: isAvailable }).eq("id", id).throwOnError();
+}
+
+export async function deleteDish(db: Db, id: string) {
+  await db.from("menu_items").delete().eq("id", id).throwOnError();
+}
+
+export async function saveTable(db: Db, id: string | null, values: TableInput) {
+  if (id) await db.from("tables").update(values).eq("id", id).throwOnError();
+  else await db.from("tables").insert(values).throwOnError();
+}
+
+export async function deleteTable(db: Db, id: string) {
+  await db.from("tables").delete().eq("id", id).is("active_session_id", null).throwOnError();
+}
+
+export async function saveVenue(db: Db, id: string, values: VenueInput) {
+  await db.from("venue_settings").update(values).eq("id", id).throwOnError();
+}
+
+export async function resetDemo(db: Db) {
+  const { data } = await db.rpc("reset_demo").throwOnError();
+  return data[0];
+}
+
+export async function uploadAsset(db: Db, kind: AssetKind, file: File, contentType: string) {
+  const { bucket } = ASSET_RULES[kind];
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? kind;
+  const path = `${crypto.randomUUID()}.${ext}`;
+  const { error } = await db.storage.from(bucket).upload(path, file, { contentType, cacheControl: "31536000" });
+  if (error) throw new Error(error.message);
+  return db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+/** Postgres FK restrict → mensaje para el admin. */
+export function adminErrorMessage(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/menu_items_category_id_fkey/.test(msg)) return "La categoría tiene platos: movelos o borralos antes.";
+  if (/order_items_menu_item_id_fkey/.test(msg)) return "El plato figura en comandas: marcalo Agotado en lugar de borrarlo.";
+  if (/tables_code_key|duplicate key/.test(msg)) return "Ya existe una mesa con ese código.";
+  return msg || "No se pudo guardar";
+}

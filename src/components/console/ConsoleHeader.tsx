@@ -11,13 +11,14 @@ import { useNow } from "./hooks";
 const NAV: { href: string; label: string; roles: StaffRole[] }[] = [
   { href: "/staff", label: "Salón", roles: ["admin", "waiter"] },
   { href: "/kds", label: "Cocina", roles: ["admin", "kitchen"] },
+  { href: "/admin", label: "Admin", roles: ["admin"] },
 ];
 
 const clock = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 type Props = {
   staff: { display_name: string; role: StaffRole };
-  sound: { enabled: boolean; toggle: () => void };
+  sound?: { enabled: boolean; toggle: () => void };
   connected: boolean;
 };
 
@@ -54,22 +55,24 @@ export function ConsoleHeader({ staff, sound, connected }: Props) {
         <span className="hidden items-center border-l border-border px-4 font-mono text-lg tnum md:flex">
           {now ? clock.format(now) : "--:--"}
         </span>
-        <button
-          type="button"
-          onClick={sound.toggle}
-          aria-pressed={sound.enabled}
-          className={cn(
-            "flex min-w-12 items-center gap-2 border-l border-border px-4 text-sm",
-            sound.enabled ? "text-foreground" : "text-muted-foreground",
-          )}
-        >
-          {sound.enabled ? (
-            <Volume2 aria-hidden strokeWidth={1.5} className="size-5" />
-          ) : (
-            <VolumeX aria-hidden strokeWidth={1.5} className="size-5" />
-          )}
-          <span>Sonido: {sound.enabled ? "Activado" : "Silenciado"}</span>
-        </button>
+        {sound && (
+          <button
+            type="button"
+            onClick={sound.toggle}
+            aria-pressed={sound.enabled}
+            className={cn(
+              "flex min-w-12 items-center gap-2 border-l border-border px-4 text-sm",
+              sound.enabled ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {sound.enabled ? (
+              <Volume2 aria-hidden strokeWidth={1.5} className="size-5" />
+            ) : (
+              <VolumeX aria-hidden strokeWidth={1.5} className="size-5" />
+            )}
+            <span>Sonido: {sound.enabled ? "Activado" : "Silenciado"}</span>
+          </button>
+        )}
         <form action={signOut} className="flex border-l border-border">
           <button type="submit" className="flex min-w-12 items-center gap-2 px-4 text-sm text-muted-foreground hover:text-foreground">
             <LogOut aria-hidden strokeWidth={1.5} className="size-5" />

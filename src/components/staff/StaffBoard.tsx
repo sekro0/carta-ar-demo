@@ -399,7 +399,7 @@ function CloseTableDialog({
         {table && (
           <>
             <div className="border-b border-border p-5">
-              <DialogTitle className="text-xl font-semibold">Cerrar {table.label}</DialogTitle>
+              <DialogTitle className="font-sans text-xl font-semibold">Cerrar {table.label}</DialogTitle>
               <DialogDescription className="mt-1 text-sm text-muted-foreground">
                 Los celulares de la mesa quedan en solo lectura al instante.
               </DialogDescription>

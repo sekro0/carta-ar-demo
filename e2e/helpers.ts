@@ -40,3 +40,16 @@ export async function addDish(page: Page, name: string, notes?: string) {
   await page.getByRole("button", { name: /Agregar al pedido/ }).click();
   expect((await saved).status()).toBe(201);
 }
+
+export const desktop = { viewport: { width: 1280, height: 800 } };
+
+/** Login de consola con el acceso demo de un clic, partiendo de la ruta protegida. */
+export async function staffLogin(browser: Browser, path: string, role: "Salón" | "Cocina" | "Administración"): Promise<Page> {
+  const page = await (await browser.newContext(desktop)).newPage();
+  await page.goto(path);
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}`));
+  await page.getByRole("button", { name: `Entrar como ${role}` }).click();
+  // La server action va a Supabase Auth (sign-in + perfil) y renderiza la consola: margen para latencia real.
+  await expect(page).toHaveURL(new RegExp(`${path}$`), { timeout: 15_000 });
+  return page;
+}

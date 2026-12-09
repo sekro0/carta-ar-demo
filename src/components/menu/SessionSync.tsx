@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 import type { CartItem } from "@/lib/db/cart";
 import type { ServiceCall } from "@/lib/db/calls";
@@ -8,6 +9,7 @@ import { readStoredAlias, useTableSession } from "@/stores/table-session";
 
 /** Sin UI: auto-join, Realtime del carrito y de la mesa, y resync al volver a la pestaña. */
 export function SessionSync() {
+  const router = useRouter();
   const tableCode = useTableSession((s) => s.tableCode);
   const isOpen = useTableSession((s) => s.isOpen);
   const pinRequired = useTableSession((s) => s.pinRequired);
@@ -23,6 +25,25 @@ export function SessionSync() {
   useEffect(() => {
     if (isOpen && !sessionId && !pinRequired) void join();
   }, [isOpen, sessionId, pinRequired, join]);
+
+  // Carta e identidad editadas desde /admin: se vuelven a pedir al servidor (stock, precios, nombre, color)
+  useEffect(() => {
+    const supabase = createClient();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reload = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => router.refresh(), 150);
+    };
+    const channel = supabase.channel("menu");
+    for (const table of ["menu_items", "categories", "venue_settings"]) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, reload);
+    }
+    channel.subscribe();
+    return () => {
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   // Apertura/cierre de la mesa desde /staff
   useEffect(() => {

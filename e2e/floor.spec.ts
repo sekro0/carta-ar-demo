@@ -1,7 +1,6 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { admin, mobile, tableByCode } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { admin, desktop, mobile, staffLogin as login, tableByCode } from "./helpers";
 
-const desktop = { viewport: { width: 1280, height: 800 } };
 let m02SessionsBefore: string[] = [];
 
 async function restoreM02() {
@@ -11,16 +10,6 @@ async function restoreM02() {
   const { data } = await admin.from("table_sessions").select("id").eq("table_id", t.id).throwOnError();
   const created = data.map((s) => s.id).filter((id) => !m02SessionsBefore.includes(id));
   if (created.length) await admin.from("table_sessions").delete().in("id", created).throwOnError();
-}
-
-async function login(browser: Browser, path: string, role: "Salón" | "Cocina"): Promise<Page> {
-  const page = await (await browser.newContext(desktop)).newPage();
-  await page.goto(path);
-  await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}`));
-  await page.getByRole("button", { name: `Entrar como ${role}` }).click();
-  // La server action va a Supabase Auth (sign-in + perfil) y renderiza la consola: margen para latencia real.
-  await expect(page).toHaveURL(new RegExp(`${path}$`), { timeout: 15_000 });
-  return page;
 }
 
 test.describe.configure({ mode: "serial" });

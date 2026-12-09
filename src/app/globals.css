@@ -78,6 +78,21 @@
   color-scheme: dark;
 }
 
+/* Hoja de QRs: papel blanco y tinta negra, sin la consola oscura. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  .theme-console {
+    --background: #fff;
+    --foreground: #111;
+    --card: #fff;
+    --muted-foreground: #444;
+    --border: #bbb;
+    color-scheme: light;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

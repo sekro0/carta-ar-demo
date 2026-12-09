@@ -205,7 +205,7 @@ export function MenuView({ menu, initialArDishId }: Props) {
       )}
 
       <DishDetailDrawer
-        dish={detailDish}
+        dish={detailDish && (dishesById.get(detailDish.id) ?? null)}
         currency={venue.currency_symbol}
         onClose={() => setDetailDish(null)}
         onOpenAr={openAr}

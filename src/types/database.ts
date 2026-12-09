@@ -440,6 +440,13 @@ export type Database = {
           status: string;
         }[];
       };
+      reset_demo: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          pin_code: string;
+          session_id: string;
+        }[];
+      };
       server_now: { Args: Record<PropertyKey, never>; Returns: string };
       verify_table_pin: { Args: { p_pin: string; p_session_id: string }; Returns: string };
     };
