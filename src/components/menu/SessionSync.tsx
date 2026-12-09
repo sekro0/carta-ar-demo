@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import type { CartItem } from "@/lib/db/cart";
+import type { ServiceCall } from "@/lib/db/calls";
 import { readStoredAlias, useTableSession } from "@/stores/table-session";
 
 /** Sin UI: auto-join, Realtime del carrito y de la mesa, y resync al volver a la pestaña. */
@@ -11,7 +12,8 @@ export function SessionSync() {
   const isOpen = useTableSession((s) => s.isOpen);
   const pinRequired = useTableSession((s) => s.pinRequired);
   const sessionId = useTableSession((s) => s.sessionId);
-  const { set, upsert, remove, lose, join, refresh } = useTableSession((s) => s);
+  const { set, upsert, remove, lose, join, refresh, refreshOrders, refreshCalls, setOrderStatus, upsertCall } =
+    useTableSession((s) => s);
 
   useEffect(() => {
     const alias = readStoredAlias(tableCode);
@@ -42,39 +44,45 @@ export function SessionSync() {
     };
   }, [tableCode, sessionId, lose]);
 
-  // Carrito compartido de la sesión
+  // Carrito compartido, comandas y llamados de la sesión
   useEffect(() => {
     if (!sessionId) return;
     const supabase = createClient();
+    const filter = `session_id=eq.${sessionId}`;
     const channel = supabase
-      .channel(`cart:${sessionId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "cart_items", filter: `session_id=eq.${sessionId}` },
-        (payload) => {
-          if (payload.eventType === "DELETE") remove((payload.old as { id: string }).id);
-          else upsert(payload.new as CartItem);
-        },
-      )
+      .channel(`session:${sessionId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "cart_items", filter }, (payload) => {
+        if (payload.eventType === "DELETE") remove((payload.old as { id: string }).id);
+        else upsert(payload.new as CartItem);
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders", filter }, () => void refreshOrders())
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter }, (payload) => {
+        const order = payload.new as { id: string; status: string };
+        setOrderStatus(order.id, order.status);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "service_calls", filter }, (payload) => {
+        if (payload.eventType !== "DELETE") upsertCall(payload.new as ServiceCall);
+      })
       .subscribe((status) => {
         // Al (re)conectar, trae el estado completo por si se perdieron eventos.
-        if (status === "SUBSCRIBED") void refresh();
+        if (status === "SUBSCRIBED") void Promise.all([refresh(), refreshOrders(), refreshCalls()]);
       });
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [sessionId, upsert, remove, refresh]);
+  }, [sessionId, upsert, remove, refresh, refreshOrders, refreshCalls, setOrderStatus, upsertCall]);
 
   useEffect(() => {
     if (!sessionId) return;
-    const resync = () => document.visibilityState === "visible" && void refresh();
+    const resync = () =>
+      document.visibilityState === "visible" && void Promise.all([refresh(), refreshOrders(), refreshCalls()]);
     document.addEventListener("visibilitychange", resync);
     window.addEventListener("online", resync);
     return () => {
       document.removeEventListener("visibilitychange", resync);
       window.removeEventListener("online", resync);
     };
-  }, [sessionId, refresh]);
+  }, [sessionId, refresh, refreshOrders, refreshCalls]);
 
   return null;
 }

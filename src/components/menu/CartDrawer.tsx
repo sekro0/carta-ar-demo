@@ -6,89 +6,166 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/compone
 import type { CartItem } from "@/lib/db/cart";
 import type { Dish } from "@/lib/db/menu";
 import { formatPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { storeAlias, useTableSession } from "@/stores/table-session";
+import { OrdersTab } from "./OrdersTab";
 
 type Props = { dishesById: Map<string, Dish>; currency: string };
 
 export function CartDrawer({ dishesById, currency }: Props) {
   const open = useTableSession((s) => s.cartOpen);
+  const tab = useTableSession((s) => s.tableTab);
+  const count = useTableSession((s) => s.items.reduce((n, i) => n + i.quantity, 0));
+  const orders = useTableSession((s) => s.orders.length);
+  const set = useTableSession((s) => s.set);
+
+  return (
+    <Drawer open={open} onOpenChange={(o) => set({ cartOpen: o })}>
+      <DrawerContent className="theme-editorial mx-auto h-[92dvh] max-h-[92dvh] w-full max-w-[430px] rounded-t-[6px] border-border bg-background text-foreground data-[vaul-drawer-direction=bottom]:max-h-[92dvh]">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="px-5 pt-3">
+            <DrawerTitle className="font-display text-[2rem] leading-none font-normal">Mi mesa</DrawerTitle>
+            <DrawerDescription className="sr-only">Pedido compartido de la mesa y seguimiento de lo enviado a cocina.</DrawerDescription>
+            <div role="tablist" aria-label="Mi mesa" className="mt-4 grid grid-cols-2 border-b border-border">
+              {(
+                [
+                  ["cart", `Por pedir · ${count}`],
+                  ["orders", `Enviados · ${orders}`],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  role="tab"
+                  type="button"
+                  aria-selected={tab === id}
+                  onClick={() => set({ tableTab: id })}
+                  className={cn(
+                    "relative h-11 text-sm tnum transition-colors",
+                    tab === id ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {label}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-x-0 -bottom-px h-px bg-foreground transition-transform",
+                      tab === id ? "scale-x-100" : "scale-x-0",
+                    )}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+          {tab === "cart" ? (
+            <CartTab dishesById={dishesById} currency={currency} />
+          ) : (
+            <OrdersTab currency={currency} />
+          )}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+function CartTab({ dishesById, currency }: Props) {
   const items = useTableSession((s) => s.items);
   const alias = useTableSession((s) => s.alias);
-  const set = useTableSession((s) => s.set);
+  const sendOrder = useTableSession((s) => s.sendOrder);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
 
+  const count = items.reduce((n, i) => n + i.quantity, 0);
   const total = items.reduce((n, i) => n + i.quantity * (dishesById.get(i.menu_item_id)?.price_cents ?? 0), 0);
   const groups = Object.entries(
     items.reduce<Record<string, CartItem[]>>((acc, i) => ((acc[i.added_by] ??= []).push(i), acc), {}),
   ).sort(([a], [b]) => (a === alias ? -1 : b === alias ? 1 : a.localeCompare(b)));
 
+  const send = async () => {
+    setSending(true);
+    const r = await sendOrder();
+    setSending(false);
+    setConfirming(false);
+    setError(r.ok ? null : r.error.message);
+  };
+
   return (
-    <Drawer open={open} onOpenChange={(o) => set({ cartOpen: o })}>
-      <DrawerContent className="theme-editorial mx-auto max-h-[92dvh] w-full max-w-[430px] rounded-t-[6px] border-border bg-background text-foreground data-[vaul-drawer-direction=bottom]:max-h-[92dvh]">
-        <div className="flex min-h-0 flex-col">
-          <div className="border-b border-border px-5 pt-3 pb-4">
-            <DrawerTitle className="font-display text-[2rem] leading-none font-normal">Pedido de la mesa</DrawerTitle>
-            <DrawerDescription className="mt-2 text-[13px] text-muted-foreground">
-              Lo que suma cada persona en la mesa aparece acá en vivo.
-            </DrawerDescription>
-            <AliasField />
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
+        <AliasField />
+        {items.length === 0 ? (
+          <div className="py-10">
+            <p className="font-display text-2xl">Todavía no hay nada</p>
+            <p className="mt-2 max-w-[32ch] text-sm leading-relaxed text-muted-foreground">
+              Elegí un plato de la carta y tocá «Agregar al pedido». Lo verán todos en la mesa.
+            </p>
           </div>
+        ) : (
+          groups.map(([who, lines]) => (
+            <section key={who} className="pt-5">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+                {who}
+                {who === alias && " · vos"}
+              </h3>
+              <ul className="divide-y divide-border">
+                {lines.map((line) => (
+                  <CartLine
+                    key={line.id}
+                    line={line}
+                    dish={dishesById.get(line.menu_item_id)}
+                    currency={currency}
+                    onError={setError}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+      </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
-            {items.length === 0 ? (
-              <div className="py-12">
-                <p className="font-display text-2xl">Todavía no hay nada</p>
-                <p className="mt-2 max-w-[32ch] text-sm leading-relaxed text-muted-foreground">
-                  Elegí un plato de la carta y tocá «Agregar al pedido». Lo verán todos en la mesa.
-                </p>
-              </div>
-            ) : (
-              groups.map(([who, lines]) => (
-                <section key={who} className="pt-5">
-                  <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                    {who}
-                    {who === alias && " · vos"}
-                  </h3>
-                  <ul className="divide-y divide-border">
-                    {lines.map((line) => (
-                      <CartLine
-                        key={line.id}
-                        line={line}
-                        dish={dishesById.get(line.menu_item_id)}
-                        currency={currency}
-                        onError={setError}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))
-            )}
-          </div>
-
-          <div className="border-t border-border px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            {error && (
-              <p role="alert" className="mb-3 text-sm text-status-urgent">
-                {error}
-              </p>
-            )}
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm text-muted-foreground">Subtotal</span>
-              <span data-testid="cart-total" className="font-mono text-lg tnum">
-                {formatPrice(total, currency)}
-              </span>
-            </div>
-            {/* shortcut: el envío a cocina se conecta en la Fase 3 (POST /api/session/order). */}
+      <div className="border-t border-border px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {error && (
+          <p role="alert" className="mb-3 text-sm text-status-urgent">
+            {error}
+          </p>
+        )}
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm text-muted-foreground">Subtotal</span>
+          <span data-testid="cart-total" className="font-mono text-lg tnum">
+            {formatPrice(total, currency)}
+          </span>
+        </div>
+        {confirming ? (
+          <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
             <button
               type="button"
-              disabled
-              className="mt-3 h-12 w-full bg-primary text-sm font-medium text-primary-foreground disabled:opacity-60"
+              disabled={sending}
+              onClick={() => setConfirming(false)}
+              className="h-12 border border-border px-4 text-sm disabled:opacity-50"
             >
-              Enviar pedido a cocina
+              Volver
+            </button>
+            <button
+              type="button"
+              disabled={sending}
+              onClick={send}
+              className="h-12 bg-primary text-sm font-medium text-primary-foreground transition-transform active:scale-[0.99] disabled:opacity-60"
+            >
+              {sending ? "Enviando" : `Confirmar envío · ${count} ${count === 1 ? "ítem" : "ítems"}`}
             </button>
           </div>
-        </div>
-      </DrawerContent>
-    </Drawer>
+        ) : (
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={() => setConfirming(true)}
+            className="mt-3 h-12 w-full bg-primary text-sm font-medium text-primary-foreground transition-transform active:scale-[0.99] disabled:opacity-50"
+          >
+            Enviar pedido a cocina
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 

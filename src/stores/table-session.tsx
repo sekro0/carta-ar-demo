@@ -3,6 +3,9 @@
 import { createContext, useContext, useState } from "react";
 import { createStore, useStore } from "zustand";
 import type { CartItem } from "@/lib/db/cart";
+import type { ServiceCall } from "@/lib/db/calls";
+import type { TableOrder } from "@/lib/db/orders";
+import type { CallType } from "@/lib/validators/session";
 
 export type SessionInit = {
   tableCode: string;
@@ -10,6 +13,8 @@ export type SessionInit = {
   pinRequired: boolean;
   sessionId: string | null;
   items: CartItem[];
+  orders: TableOrder[];
+  calls: ServiceCall[];
 };
 
 type ApiError = { error: string; message: string };
@@ -18,7 +23,9 @@ export type Result<T = void> = { ok: true; data: T } | { ok: false; status: numb
 type State = SessionInit & {
   alias: string | null;
   cartOpen: boolean;
+  tableTab: "cart" | "orders";
   pinOpen: boolean;
+  callOpen: boolean;
 };
 
 type Actions = {
@@ -33,6 +40,12 @@ type Actions = {
   add: (input: { menuItemId: string; quantity: number; notes?: string }) => Promise<Result>;
   patch: (id: string, changes: { quantity?: number; notes?: string | null }) => Promise<Result>;
   del: (id: string) => Promise<Result>;
+  refreshOrders: () => Promise<void>;
+  refreshCalls: () => Promise<void>;
+  setOrderStatus: (id: string, status: string) => void;
+  upsertCall: (call: ServiceCall) => void;
+  sendOrder: () => Promise<Result>;
+  callWaiter: (type: CallType) => Promise<Result<{ call: ServiceCall; created: boolean }>>;
 };
 
 export type TableSessionStore = ReturnType<typeof createTableSessionStore>;
@@ -54,7 +67,7 @@ export function createTableSessionStore(init: SessionInit) {
   return createStore<State & Actions>()((set, get) => {
     // 403 en cualquier mutación = la sesión ya no está abierta para este dispositivo.
     const guard = <T,>(r: Result<T>): Result<T> => {
-      if (!r.ok && r.status === 403) set({ sessionId: null, items: [] });
+      if (!r.ok && r.status === 403) set({ sessionId: null, items: [], orders: [], calls: [] });
       return r;
     };
 
@@ -62,7 +75,9 @@ export function createTableSessionStore(init: SessionInit) {
       ...init,
       alias: null,
       cartOpen: false,
+      tableTab: "cart",
       pinOpen: false,
+      callOpen: false,
 
       set: (patch) => set(patch),
       upsert: (item) =>
@@ -72,7 +87,8 @@ export function createTableSessionStore(init: SessionInit) {
             : [...s.items, item],
         })),
       remove: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
-      lose: (isOpen) => set({ isOpen, sessionId: null, items: [], cartOpen: false }),
+      lose: (isOpen) =>
+        set({ isOpen, sessionId: null, items: [], orders: [], calls: [], cartOpen: false, callOpen: false }),
 
       ensureAlias: () => {
         const { alias, items, tableCode } = get();
@@ -93,7 +109,7 @@ export function createTableSessionStore(init: SessionInit) {
         });
         if (r.ok) {
           set({ sessionId: r.data.sessionId, pinOpen: false });
-          await get().refresh();
+          await Promise.all([get().refresh(), get().refreshOrders(), get().refreshCalls()]);
         } else if (r.status === 403) {
           get().lose(false);
         }
@@ -129,6 +145,43 @@ export function createTableSessionStore(init: SessionInit) {
       del: async (id) => {
         const r = guard(await call<void>(`/api/session/cart?id=${id}`, { method: "DELETE" }));
         if (r.ok || r.status === 404) get().remove(id);
+        return r;
+      },
+
+      refreshOrders: async () => {
+        const r = guard(await call<{ orders: TableOrder[] }>("/api/session/order"));
+        if (r.ok) set({ orders: r.data.orders });
+      },
+
+      refreshCalls: async () => {
+        const r = guard(await call<{ calls: ServiceCall[] }>("/api/session/call"));
+        if (r.ok) set({ calls: r.data.calls });
+      },
+
+      setOrderStatus: (id, status) =>
+        set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) })),
+
+      upsertCall: (c) =>
+        set((s) => ({
+          calls: s.calls.some((x) => x.id === c.id) ? s.calls.map((x) => (x.id === c.id ? c : x)) : [c, ...s.calls],
+        })),
+
+      sendOrder: async () => {
+        const r = guard(await call<{ order: { id: string } }>("/api/session/order", { method: "POST", body: "{}" }));
+        if (!r.ok) return r;
+        set({ items: [], tableTab: "orders" });
+        await get().refreshOrders();
+        return { ok: true, data: undefined };
+      },
+
+      callWaiter: async (type) => {
+        const r = guard(
+          await call<{ call: ServiceCall; created: boolean }>("/api/session/call", {
+            method: "POST",
+            body: JSON.stringify({ type }),
+          }),
+        );
+        if (r.ok) get().upsertCall(r.data.call);
         return r;
       },
     };

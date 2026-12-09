@@ -412,6 +412,26 @@ export type Database = {
     };
     Functions: {
       has_role: { Args: { roles: string[] }; Returns: boolean };
+      place_order: {
+        Args: { p_notes?: string; p_session_id: string };
+        Returns: {
+          id: string;
+          order_number: number;
+          total_cents: number;
+        }[];
+      };
+      request_service_call: {
+        Args: { p_call_type: string; p_session_id: string };
+        Returns: {
+          acknowledged_at: string;
+          call_type: string;
+          created: boolean;
+          created_at: string;
+          id: string;
+          resolved_at: string;
+          status: string;
+        }[];
+      };
       verify_table_pin: { Args: { p_pin: string; p_session_id: string }; Returns: string };
     };
     Enums: {

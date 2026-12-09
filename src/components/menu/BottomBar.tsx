@@ -4,6 +4,9 @@ import { BellRing, KeyRound, Lock, ReceiptText } from "lucide-react";
 import type { Dish } from "@/lib/db/menu";
 import { formatPrice } from "@/lib/format";
 import { useTableSession } from "@/stores/table-session";
+import type { CallType } from "@/lib/validators/session";
+import { CallStatus } from "./CallSheet";
+import { CALL_LABEL, isActiveCall } from "./labels";
 
 type Props = { dishesById: Map<string, Dish>; currency: string };
 
@@ -12,13 +15,30 @@ export function BottomBar({ dishesById, currency }: Props) {
   const sessionId = useTableSession((s) => s.sessionId);
   const pinRequired = useTableSession((s) => s.pinRequired);
   const items = useTableSession((s) => s.items);
+  const hasOrders = useTableSession((s) => s.orders.length > 0);
+  const calls = useTableSession((s) => s.calls);
   const set = useTableSession((s) => s.set);
+  const active = calls.filter((c) => isActiveCall(c.status));
 
   const count = items.reduce((n, i) => n + i.quantity, 0);
   const total = items.reduce((n, i) => n + i.quantity * (dishesById.get(i.menu_item_id)?.price_cents ?? 0), 0);
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px] border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
+      {isOpen && active.length > 0 && (
+        <button
+          type="button"
+          data-testid="call-strip"
+          onClick={() => set({ callOpen: true })}
+          className="flex h-11 w-full items-center justify-between border-b border-border px-5 text-left"
+        >
+          <span className="truncate text-[13px]">
+            {CALL_LABEL[active[0].call_type as CallType]}
+            {active.length > 1 && <span className="text-muted-foreground"> y {active.length - 1} más</span>}
+          </span>
+          <CallStatus status={active[0].status} />
+        </button>
+      )}
       {!isOpen ? (
         <p className="flex h-14 items-center gap-2.5 px-5 text-[13px] text-muted-foreground">
           <Lock aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
@@ -26,11 +46,11 @@ export function BottomBar({ dishesById, currency }: Props) {
         </p>
       ) : (
         <div className="grid h-16 grid-cols-[auto_1fr]">
-          {/* shortcut: el llamado al mozo se conecta en la Fase 3 (POST /api/session/call). */}
           <button
             type="button"
-            disabled
-            className="flex items-center gap-2 border-r border-border px-5 text-sm disabled:text-muted-foreground"
+            disabled={!sessionId}
+            onClick={() => set({ callOpen: true })}
+            className="flex items-center gap-2 border-r border-border px-5 text-sm transition-colors active:bg-muted disabled:text-muted-foreground"
           >
             <BellRing aria-hidden strokeWidth={1.5} className="size-[18px]" />
             Llamar al mozo
@@ -47,7 +67,7 @@ export function BottomBar({ dishesById, currency }: Props) {
           ) : (
             <button
               type="button"
-              onClick={() => set({ cartOpen: true })}
+              onClick={() => set({ cartOpen: true, tableTab: items.length === 0 && hasOrders ? "orders" : "cart" })}
               disabled={!sessionId}
               aria-label={`Pedido de la mesa: ${count} ${count === 1 ? "ítem" : "ítems"}`}
               className="flex items-center justify-between gap-3 bg-foreground px-5 text-background transition-opacity active:opacity-90 disabled:opacity-60"

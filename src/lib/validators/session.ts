@@ -23,3 +23,9 @@ export const cartPatchSchema = z
   .refine((v) => v.quantity !== undefined || v.notes !== undefined, "Nada para actualizar");
 
 export const cartDeleteSchema = z.object({ id: z.uuid() });
+
+export const orderSchema = z.object({ notes: z.string().trim().max(200).optional() });
+
+export const CALL_TYPES = ["waiter", "bill_cash", "bill_card", "bill_qr", "cutlery", "water_ice"] as const;
+export const callSchema = z.object({ type: z.enum(CALL_TYPES) });
+export type CallType = (typeof CALL_TYPES)[number];

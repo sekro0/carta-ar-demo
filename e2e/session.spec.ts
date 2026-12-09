@@ -1,43 +1,10 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../src/types/database";
-
-process.loadEnvFile(".env.local");
-const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-  auth: { persistSession: false },
-});
-
-const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-
-async function tableByCode(code: string) {
-  const { data } = await admin.from("tables").select("id, active_session_id").eq("code", code).single().throwOnError();
-  return data;
-}
-
-async function clearCart(code: string) {
-  const t = await tableByCode(code);
-  if (t.active_session_id) await admin.from("cart_items").delete().eq("session_id", t.active_session_id).throwOnError();
-}
-
-async function joinedPage(browser: Browser, code: string): Promise<Page> {
-  const page = await (await browser.newContext(mobile)).newPage();
-  await page.goto(`/m/${code}`);
-  await expect(page.getByRole("button", { name: /Pedido de la mesa/ })).toBeEnabled();
-  return page;
-}
-
-async function addDish(page: Page, name: string, notes?: string) {
-  await page.getByRole("button", { name: new RegExp(name) }).first().click();
-  if (notes) await page.getByLabel("Notas para la cocina").fill(notes);
-  const saved = page.waitForResponse((r) => r.url().endsWith("/api/session/cart") && r.request().method() === "POST");
-  await page.getByRole("button", { name: /Agregar al pedido/ }).click();
-  expect((await saved).status()).toBe(201);
-}
+import { expect, test } from "@playwright/test";
+import { addDish, admin, joinedPage, mobile, resetTable, tableByCode } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 test.beforeEach(({}, info) => test.skip(info.project.name !== "mobile", "flujo de sesión: solo mobile"));
-test.beforeAll(() => clearCart("M01"));
-test.afterAll(() => clearCart("M01"));
+test.beforeAll(() => resetTable("M01"));
+test.afterAll(() => resetTable("M01"));
 
 test("carrito compartido en vivo entre dos dispositivos en M01", async ({ browser }) => {
   const a = await joinedPage(browser, "M01");
@@ -54,7 +21,7 @@ test("carrito compartido en vivo entre dos dispositivos en M01", async ({ browse
 
   // B ve el ítem de A con su alias y nota, y lo puede modificar en vivo
   await b.getByRole("button", { name: /Pedido de la mesa/ }).click();
-  const cart = b.locator("[data-slot=drawer-content]").filter({ hasText: "Pedido de la mesa" });
+  const cart = b.locator("[data-slot=drawer-content]").filter({ hasText: "Mi mesa" });
   await expect(cart.getByText("Comensal 1")).toBeVisible();
   await expect(cart.getByText("«sin gas»")).toBeVisible();
   await expect(cart.getByText(/Comensal 2 · vos/)).toBeVisible();

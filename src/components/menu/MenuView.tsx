@@ -10,6 +10,7 @@ import { DishARModal } from "./DishARModal";
 import { BottomBar } from "./BottomBar";
 import { CartDrawer } from "./CartDrawer";
 import { PinSheet } from "./PinSheet";
+import { CallSheet } from "./CallSheet";
 import { SessionSync } from "./SessionSync";
 import { useTableSession } from "@/stores/table-session";
 
@@ -71,7 +72,7 @@ export function MenuView({ menu, initialArDishId }: Props) {
   };
 
   return (
-    <main className="pb-28">
+    <main className="pb-40">
       <SessionSync />
       <header className="px-5 pt-9 pb-7">
         <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -212,6 +213,7 @@ export function MenuView({ menu, initialArDishId }: Props) {
       <BottomBar dishesById={dishesById} currency={venue.currency_symbol} />
       <CartDrawer dishesById={dishesById} currency={venue.currency_symbol} />
       <PinSheet />
+      <CallSheet />
       <DishARModal
         dish={arDish}
         tableCode={table.code}

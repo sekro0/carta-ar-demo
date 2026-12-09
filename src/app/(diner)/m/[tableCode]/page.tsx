@@ -5,6 +5,8 @@ import { MenuView } from "@/components/menu/MenuView";
 import { MenuSkeleton } from "@/components/menu/MenuSkeleton";
 import { getCookieSession } from "@/lib/db/session";
 import { listCart } from "@/lib/db/cart";
+import { listOrders } from "@/lib/db/orders";
+import { listCalls } from "@/lib/db/calls";
 import { TableSessionProvider } from "@/stores/table-session";
 
 type Props = {
@@ -32,7 +34,9 @@ async function TableMenu({ params, searchParams }: Props) {
 
   const session = await getCookieSession();
   const sessionId = session && session.id === menu.table.activeSessionId ? session.id : null;
-  const items = sessionId ? await listCart(sessionId) : [];
+  const [items, orders, calls] = sessionId
+    ? await Promise.all([listCart(sessionId), listOrders(sessionId), listCalls(sessionId)])
+    : [[], [], []];
 
   return (
     <>
@@ -45,6 +49,8 @@ async function TableMenu({ params, searchParams }: Props) {
           pinRequired: menu.venue.require_table_pin,
           sessionId,
           items,
+          orders,
+          calls,
         }}
       >
         <MenuView menu={menu} initialArDishId={arDishId} />
