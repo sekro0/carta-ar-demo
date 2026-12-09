@@ -411,7 +411,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      close_table: { Args: { p_table_id: string }; Returns: undefined };
       has_role: { Args: { roles: string[] }; Returns: boolean };
+      open_table: {
+        Args: { p_table_id: string };
+        Returns: {
+          pin_code: string;
+          session_id: string;
+        }[];
+      };
       place_order: {
         Args: { p_notes?: string; p_session_id: string };
         Returns: {
@@ -432,6 +440,7 @@ export type Database = {
           status: string;
         }[];
       };
+      server_now: { Args: Record<PropertyKey, never>; Returns: string };
       verify_table_pin: { Args: { p_pin: string; p_session_id: string }; Returns: string };
     };
     Enums: {

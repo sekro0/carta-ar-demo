@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:staff": "node scripts/seed-staff.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@google/model-viewer": "^4.4.0",
