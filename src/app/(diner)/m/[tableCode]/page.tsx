@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getTableMenu } from "@/lib/db/menu";
 import { MenuView } from "@/components/menu/MenuView";
 import { MenuSkeleton } from "@/components/menu/MenuSkeleton";
+import { getCookieSession } from "@/lib/db/session";
+import { listCart } from "@/lib/db/cart";
+import { TableSessionProvider } from "@/stores/table-session";
 
 type Props = {
   params: Promise<{ tableCode: string }>;
@@ -27,11 +30,25 @@ async function TableMenu({ params, searchParams }: Props) {
   const accent = HEX.test(menu.venue.accent_color) ? menu.venue.accent_color : "#9E472A";
   const arDishId = typeof query.ar === "string" ? query.ar : null;
 
+  const session = await getCookieSession();
+  const sessionId = session && session.id === menu.table.activeSessionId ? session.id : null;
+  const items = sessionId ? await listCart(sessionId) : [];
+
   return (
     <>
       {/* :root para que también lo hereden drawers y modales portaleados */}
       <style>{`:root{--venue-accent:${accent}}`}</style>
-      <MenuView menu={menu} initialArDishId={arDishId} />
+      <TableSessionProvider
+        init={{
+          tableCode: menu.table.code,
+          isOpen: menu.table.isOpen,
+          pinRequired: menu.venue.require_table_pin,
+          sessionId,
+          items,
+        }}
+      >
+        <MenuView menu={menu} initialArDishId={arDishId} />
+      </TableSessionProvider>
     </>
   );
 }

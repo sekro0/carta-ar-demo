@@ -297,6 +297,7 @@ export type Database = {
       table_sessions: {
         Row: {
           closed_at: string | null;
+          failed_pin_attempts: number;
           id: string;
           opened_at: string;
           pin_code: string;
@@ -307,6 +308,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           closed_at?: string | null;
+          failed_pin_attempts?: number;
           id?: string;
           opened_at?: string;
           pin_code?: string;
@@ -316,6 +318,7 @@ export type Database = {
         };
         Update: {
           closed_at?: string | null;
+          failed_pin_attempts?: number;
           id?: string;
           opened_at?: string;
           pin_code?: string;
@@ -409,6 +412,7 @@ export type Database = {
     };
     Functions: {
       has_role: { Args: { roles: string[] }; Returns: boolean };
+      verify_table_pin: { Args: { p_pin: string; p_session_id: string }; Returns: string };
     };
     Enums: {
       [_ in never]: never;

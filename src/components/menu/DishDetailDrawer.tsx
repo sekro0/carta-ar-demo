@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Box, Clock, Info, Minus, Plus } from "lucide-react";
+import { Box, Clock, Info, KeyRound, Minus, Plus } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { Dish } from "@/lib/db/menu";
 import { formatCm, formatPrice } from "@/lib/format";
+import { useTableSession } from "@/stores/table-session";
 
 type Props = {
   dish: Dish | null;
   currency: string;
-  tableOpen: boolean;
   onClose: () => void;
   onOpenAr: (dish: Dish) => void;
 };
 
 const MAX_QTY = 20;
 
-export function DishDetailDrawer({ dish, currency, tableOpen, onClose, onOpenAr }: Props) {
+export function DishDetailDrawer({ dish, currency, onClose, onOpenAr }: Props) {
   // Conserva el último plato para que el contenido no desaparezca durante la animación de cierre.
   const [shown, setShown] = useState(dish);
   if (dish && dish !== shown) setShown(dish);
@@ -30,8 +30,8 @@ export function DishDetailDrawer({ dish, currency, tableOpen, onClose, onOpenAr 
             key={shown.id}
             dish={shown}
             currency={currency}
-            tableOpen={tableOpen}
             onOpenAr={onOpenAr}
+            onAdded={onClose}
           />
         )}
       </DrawerContent>
@@ -39,9 +39,29 @@ export function DishDetailDrawer({ dish, currency, tableOpen, onClose, onOpenAr 
   );
 }
 
-function DishDetail({ dish, currency, tableOpen, onOpenAr }: Omit<Props, "dish" | "onClose"> & { dish: Dish }) {
+function DishDetail({
+  dish,
+  currency,
+  onOpenAr,
+  onAdded,
+}: Omit<Props, "dish" | "onClose"> & { dish: Dish; onAdded: () => void }) {
+  const tableOpen = useTableSession((s) => s.isOpen);
+  const sessionId = useTableSession((s) => s.sessionId);
+  const pinRequired = useTableSession((s) => s.pinRequired);
+  const set = useTableSession((s) => s.set);
+  const add = useTableSession((s) => s.add);
   const [qty, setQty] = useState(1);
   const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    setBusy(true);
+    const r = await add({ menuItemId: dish.id, quantity: qty, notes: notes.trim() || undefined });
+    setBusy(false);
+    if (r.ok) onAdded();
+    else setError(r.error.message);
+  };
   const soldOut = !dish.is_available;
   const dims = dish.dimensions_cm;
 
@@ -152,16 +172,32 @@ function DishDetail({ dish, currency, tableOpen, onOpenAr }: Omit<Props, "dish" 
             <Info aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 shrink-0" />
             Solicitá la apertura de la mesa al personal para pedir desde acá.
           </p>
-        ) : (
-          // shortcut: el envío al carrito se conecta en la Fase 2 (POST /api/session/cart).
+        ) : !sessionId && pinRequired ? (
           <button
             type="button"
-            disabled
-            className="flex h-12 w-full items-center justify-between bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60"
+            onClick={() => set({ pinOpen: true })}
+            className="flex h-12 w-full items-center justify-center gap-2 border border-foreground text-sm font-medium active:scale-[0.99]"
           >
-            <span>Agregar al pedido</span>
-            <span className="font-mono tnum">{formatPrice(dish.price_cents * qty, currency)}</span>
+            <KeyRound aria-hidden strokeWidth={1.5} className="size-4" />
+            Ingresá el PIN de la mesa para pedir
           </button>
+        ) : (
+          <>
+            {error && (
+              <p role="alert" className="mb-2 text-sm text-status-urgent">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={submit}
+              disabled={busy || !sessionId}
+              className="flex h-12 w-full items-center justify-between bg-primary px-4 text-sm font-medium text-primary-foreground transition-[opacity,transform] duration-150 active:scale-[0.99] disabled:opacity-60"
+            >
+              <span>{busy ? "Agregando" : "Agregar al pedido"}</span>
+              <span className="font-mono tnum">{formatPrice(dish.price_cents * qty, currency)}</span>
+            </button>
+          </>
         )}
       </div>
     </div>

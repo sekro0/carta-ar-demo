@@ -7,6 +7,11 @@ import { cn } from "@/lib/utils";
 import { DishRow } from "./DishRow";
 import { DishDetailDrawer } from "./DishDetailDrawer";
 import { DishARModal } from "./DishARModal";
+import { BottomBar } from "./BottomBar";
+import { CartDrawer } from "./CartDrawer";
+import { PinSheet } from "./PinSheet";
+import { SessionSync } from "./SessionSync";
+import { useTableSession } from "@/stores/table-session";
 
 type Props = { menu: TableMenu; initialArDishId: string | null };
 
@@ -14,6 +19,8 @@ const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 
 export function MenuView({ menu, initialArDishId }: Props) {
   const { venue, table, categories, dishes } = menu;
+  const isOpen = useTableSession((s) => s.isOpen);
+  const dishesById = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes]);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -64,7 +71,8 @@ export function MenuView({ menu, initialArDishId }: Props) {
   };
 
   return (
-    <main className="pb-16">
+    <main className="pb-28">
+      <SessionSync />
       <header className="px-5 pt-9 pb-7">
         <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
           <span>
@@ -73,9 +81,9 @@ export function MenuView({ menu, initialArDishId }: Props) {
           <span className="flex items-center gap-1.5">
             <span
               aria-hidden
-              className={cn("size-1.5 rounded-full", table.isOpen ? "bg-status-ok" : "bg-muted-foreground/50")}
+              className={cn("size-1.5 rounded-full", isOpen ? "bg-status-ok" : "bg-muted-foreground/50")}
             />
-            {table.isOpen ? "Mesa abierta" : "Solo lectura"}
+            {isOpen ? "Mesa abierta" : "Solo lectura"}
           </span>
         </div>
         <h1 className="mt-5 font-display text-[2.75rem] leading-[0.95] tracking-[-0.01em] text-balance">
@@ -198,10 +206,12 @@ export function MenuView({ menu, initialArDishId }: Props) {
       <DishDetailDrawer
         dish={detailDish}
         currency={venue.currency_symbol}
-        tableOpen={table.isOpen}
         onClose={() => setDetailDish(null)}
         onOpenAr={openAr}
       />
+      <BottomBar dishesById={dishesById} currency={venue.currency_symbol} />
+      <CartDrawer dishesById={dishesById} currency={venue.currency_symbol} />
+      <PinSheet />
       <DishARModal
         dish={arDish}
         tableCode={table.code}
