@@ -42,7 +42,7 @@ export function LoginForms({ next, demo }: { next: string; demo: boolean }) {
               </button>
             ))}
             {demoState.error && (
-              <p role="alert" className="text-sm text-status-urgent">
+              <p role="alert" className="text-sm text-status-urgent-ink">
                 {demoState.error}
               </p>
             )}
@@ -79,7 +79,7 @@ export function LoginForms({ next, demo }: { next: string; demo: boolean }) {
           />
         </div>
         {state.error && (
-          <p role="alert" className="text-sm text-status-urgent">
+          <p role="alert" className="text-sm text-status-urgent-ink">
             {state.error}
           </p>
         )}

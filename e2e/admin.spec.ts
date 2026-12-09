@@ -95,9 +95,13 @@ test("assets: valida MIME y peso, sube .glb a Storage y abre la vista previa 3D"
   await expect(page.locator("model-viewer")).toHaveCount(1);
   await expect(page.getByTestId("model-preview")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
 
-  // Cancelar no guarda la URL nueva en el plato y desmonta el visor
+  // Cancelar no guarda la URL nueva, desmonta el visor y borra el archivo huérfano de Storage
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.locator("model-viewer")).toHaveCount(0);
+  const name = uploaded.at(-1)!;
+  await expect
+    .poll(async () => (await admin.storage.from("dish-models").list("", { search: name })).data?.length ?? -1, { timeout: 10_000 })
+    .toBe(0);
   const { data } = await admin.from("menu_items").select("model_glb_url").eq("name", DISH).single().throwOnError();
   expect(data.model_glb_url).toBe("/models/hamburguesa.glb");
 });

@@ -45,7 +45,7 @@ export function KitchenBoard({ staff }: { staff: { display_name: string; role: S
     <>
       <ConsoleHeader staff={staff} sound={sound} connected={connected} />
       {failure && (
-        <p role="alert" className="border-b border-status-urgent bg-status-urgent/10 px-5 py-3 text-sm text-status-urgent">
+        <p role="alert" className="border-b border-status-urgent bg-status-urgent/10 px-5 py-3 text-sm text-status-urgent-ink">
           {failure}
         </p>
       )}
@@ -55,7 +55,7 @@ export function KitchenBoard({ staff }: { staff: { display_name: string; role: S
           <span className="font-mono text-base text-foreground tnum">{data?.length ?? 0}</span>
         </h1>
         {error && !data ? (
-          <p className="mt-6 text-sm text-status-urgent">{error}</p>
+          <p className="mt-6 text-sm text-status-urgent-ink">{error}</p>
         ) : !data ? (
           <div className="mt-5 grid animate-pulse gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {[0, 1, 2].map((i) => (
@@ -150,7 +150,7 @@ function OrderTicket({
           }}
           className={cn(
             "mt-auto flex h-16 items-center justify-center gap-2.5 text-base font-semibold transition-transform active:scale-[0.99] disabled:opacity-50",
-            preparing ? "bg-status-ok text-background" : "bg-foreground text-background",
+            preparing ? "bg-status-ok text-on-status" : "bg-foreground text-background",
           )}
         >
           <step.icon aria-hidden strokeWidth={1.5} className="size-5" />

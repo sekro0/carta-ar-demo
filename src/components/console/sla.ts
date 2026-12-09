@@ -17,9 +17,9 @@ export function slaLevel(seconds: number): SlaLevel {
 }
 
 export const SLA_TEXT: Record<SlaLevel, string> = {
-  ok: "text-status-ok",
+  ok: "text-status-ok-ink",
   warn: "text-status-warn",
-  urgent: "text-status-urgent",
+  urgent: "text-status-urgent-ink",
 };
 
 export const SLA_BORDER: Record<SlaLevel, string> = {

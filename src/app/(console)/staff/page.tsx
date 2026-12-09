@@ -5,7 +5,12 @@ import { StaffBoard } from "@/components/staff/StaffBoard";
 import { BoardSkeleton } from "@/components/console/BoardSkeleton";
 import { AccessDenied } from "@/components/console/AccessDenied";
 
-export const metadata: Metadata = { title: "Salón" };
+export const metadata: Metadata = {
+  title: "Salón",
+  manifest: "/staff.manifest.json",
+  appleWebApp: { capable: true, title: "Salón", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/staff-180.png" },
+};
 
 export default function StaffPage() {
   return (

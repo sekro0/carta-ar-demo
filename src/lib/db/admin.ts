@@ -70,6 +70,20 @@ export async function uploadAsset(db: Db, kind: AssetKind, file: File, contentTy
   return db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
+/** Borra assets subidos por el panel (URLs públicas de nuestros buckets); ignora rutas /public y URLs externas. */
+export async function removeAssets(db: Db, urls: Iterable<string>) {
+  const byBucket = new Map<string, string[]>();
+  for (const url of urls) {
+    const match = /\/storage\/v1\/object\/public\/(dish-images|dish-models)\/(.+)$/.exec(url);
+    if (match) byBucket.set(match[1]!, [...(byBucket.get(match[1]!) ?? []), decodeURIComponent(match[2]!)]);
+  }
+  for (const [bucket, paths] of byBucket) {
+    const { data, error } = await db.storage.from(bucket).remove(paths);
+    if (error) throw new Error(error.message);
+    if (data.length < paths.length) throw new Error(`No se pudieron borrar ${paths.length - data.length} archivos de ${bucket}`);
+  }
+}
+
 /** Postgres FK restrict → mensaje para el admin. */
 export function adminErrorMessage(e: unknown) {
   const msg = e instanceof Error ? e.message : String(e);

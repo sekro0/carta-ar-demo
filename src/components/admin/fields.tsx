@@ -21,7 +21,7 @@ export function Field({
       <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
       {children}
       {hint && !error && <span className="text-xs text-muted-foreground">{hint}</span>}
-      {error && <span className="text-xs text-status-urgent">{error}</span>}
+      {error && <span className="text-xs text-status-urgent-ink">{error}</span>}
     </label>
   );
 }

@@ -31,6 +31,9 @@
   --color-status-ok: var(--status-ok);
   --color-status-warn: var(--status-warn);
   --color-status-urgent: var(--status-urgent);
+  --color-status-ok-ink: var(--status-ok-ink);
+  --color-status-urgent-ink: var(--status-urgent-ink);
+  --color-on-status: var(--on-status);
 
   --radius-sm: 2px;
   --radius-md: 4px;
@@ -47,6 +50,9 @@
   --status-ok: #2e8b57;
   --status-warn: #d98a1f;
   --status-urgent: #c93b3b;
+  /* Texto de estado: sobre papel el hex del semáforo ya pasa AA (4.58:1) */
+  --status-ok-ink: #2e8b57;
+  --status-urgent-ink: #c93b3b;
   --radius: 4px;
 }
 
@@ -59,7 +65,7 @@
   --muted-foreground: #645e56;
   --border: #e2ddd4;
   --primary: var(--venue-accent);
-  --primary-foreground: #f6f4ef;
+  --primary-foreground: var(--venue-accent-ink, #f6f4ef);
   --ring: var(--venue-accent);
   color-scheme: light;
 }
@@ -75,6 +81,10 @@
   --primary: #f3f2ee;
   --primary-foreground: #111214;
   --ring: #f3f2ee;
+  /* Sobre grafito el verde y el carmín del semáforo no llegan a 4.5:1 como texto: tintas AA para texto, el hex queda en rellenos y bordes */
+  --status-ok-ink: #40a870;
+  --status-urgent-ink: #e46b6b;
+  --on-status: #0b0c0e;
   color-scheme: dark;
 }
 

@@ -33,7 +33,7 @@ const STATE_STYLE: Record<TableState, string> = {
   Libre: "text-muted-foreground border-border",
   Ocupada: "text-foreground border-foreground/40",
   Llamando: "text-status-warn border-status-warn",
-  "Pedido listo": "text-status-ok border-status-ok",
+  "Pedido listo": "text-status-ok-ink border-status-ok",
 };
 
 export function StaffBoard({ staff }: { staff: Staff }) {
@@ -77,7 +77,7 @@ export function StaffBoard({ staff }: { staff: Staff }) {
     <>
       <ConsoleHeader staff={staff} sound={sound} connected={connected} />
       {failure && (
-        <p role="alert" className="border-b border-status-urgent bg-status-urgent/10 px-5 py-3 text-sm text-status-urgent">
+        <p role="alert" className="border-b border-status-urgent bg-status-urgent/10 px-5 py-3 text-sm text-status-urgent-ink">
           {failure}
         </p>
       )}
@@ -269,7 +269,7 @@ function ReadyCard({ order, table, now, run }: { order: FloorOrder; table?: Floo
           await run((db) => advanceOrder(db, order.id, "ready", "delivered"));
           setBusy(false);
         }}
-        className="h-12 shrink-0 bg-status-ok px-5 text-sm font-semibold text-background active:scale-[0.98] disabled:opacity-50"
+        className="h-12 shrink-0 bg-status-ok px-5 text-sm font-semibold text-on-status active:scale-[0.98] disabled:opacity-50"
       >
         Entregado
       </button>
@@ -425,7 +425,7 @@ function CloseTableDialog({
               <button
                 type="button"
                 onClick={() => onConfirm(table)}
-                className="h-12 bg-status-urgent text-sm font-semibold text-foreground active:scale-[0.98]"
+                className="h-12 bg-status-urgent text-sm font-semibold text-white active:scale-[0.98]"
               >
                 Confirmar cierre
               </button>
@@ -440,7 +440,7 @@ function CloseTableDialog({
 function LoadError({ message, retry }: { message: string; retry: () => void }) {
   return (
     <main className="mx-auto flex max-w-xl flex-1 flex-col justify-center gap-4 px-6">
-      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-status-urgent">Sin datos</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-status-urgent-ink">Sin datos</p>
       <h1 className="text-2xl font-semibold">No se pudo cargar el salón</h1>
       <p className="font-mono text-xs text-muted-foreground">{message}</p>
       <button type="button" onClick={retry} className="h-12 w-fit border border-border px-5 text-sm">

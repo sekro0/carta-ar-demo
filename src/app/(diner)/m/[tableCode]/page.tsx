@@ -8,6 +8,7 @@ import { listCart } from "@/lib/db/cart";
 import { listOrders } from "@/lib/db/orders";
 import { listCalls } from "@/lib/db/calls";
 import { TableSessionProvider } from "@/stores/table-session";
+import { onAccent } from "@/lib/color";
 
 type Props = {
   params: Promise<{ tableCode: string }>;
@@ -41,7 +42,7 @@ async function TableMenu({ params, searchParams }: Props) {
   return (
     <>
       {/* :root para que también lo hereden drawers y modales portaleados */}
-      <style>{`:root{--venue-accent:${accent}}`}</style>
+      <style>{`:root{--venue-accent:${accent};--venue-accent-ink:${onAccent(accent)}}`}</style>
       <TableSessionProvider
         init={{
           tableCode: menu.table.code,

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Box, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import type { AdminCategory, AdminDish } from "@/lib/db/admin";
+import { removeAssets, type AdminCategory, type AdminDish } from "@/lib/db/admin";
+import { createClient } from "@/lib/supabase/browser";
 import { dishSchema, type DishInput } from "@/lib/validators/admin";
 import { cn } from "@/lib/utils";
 import { AssetField } from "./AssetField";
@@ -92,19 +93,49 @@ type Props = {
 };
 
 export function DishEditor(props: Props) {
+  // Archivos subidos en esta edición: los que no terminen guardados en el plato se borran de Storage.
+  const uploaded = useRef(new Set<string>());
+  const dropUnused = (keep: (string | null)[] = []) => {
+    const orphans = [...uploaded.current].filter((url) => !keep.includes(url));
+    uploaded.current.clear();
+    // best effort: si falla queda un archivo sin referencia en Storage, la carta no se ve afectada
+    if (orphans.length) void removeAssets(createClient(), orphans).catch(() => {});
+  };
+  const cancel = () => {
+    dropUnused();
+    props.onClose();
+  };
+
   return (
-    <Dialog open onOpenChange={(o) => !o && props.onClose()}>
+    <Dialog open onOpenChange={(o) => !o && cancel()}>
       <DialogContent
         showCloseButton={false}
         className="theme-console flex max-h-[92dvh] w-full flex-col gap-0 border border-border bg-card p-0 text-sm text-foreground sm:max-w-3xl"
       >
-        <EditorBody {...props} />
+        <EditorBody
+          {...props}
+          onClose={cancel}
+          onUploaded={(url) => uploaded.current.add(url)}
+          onSaved={(v) => {
+            dropUnused([v.image_url, v.model_glb_url, v.model_usdz_url]);
+            props.onClose();
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
-function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDelete }: Props) {
+function EditorBody({
+  dish,
+  categories,
+  defaultCategoryId,
+  onClose,
+  onSave,
+  onDelete,
+  onUploaded,
+  onSaved,
+}: Props & { onUploaded: (url: string) => void; onSaved: (values: DishInput) => void }) {
   const [form, setForm] = useState(() => toForm(dish, defaultCategoryId));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState(false);
@@ -118,7 +149,7 @@ function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDe
     setErrors(errors);
     if (!values) return;
     setSaving(true);
-    if (await onSave(dish?.id ?? null, values)) onClose();
+    if (await onSave(dish?.id ?? null, values)) onSaved(values);
     setSaving(false);
   };
 
@@ -168,9 +199,10 @@ function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDe
         </Field>
 
         <div className="sm:col-span-2">
-          <AssetField kind="image" label="Foto · WebP, JPEG o PNG hasta 3 MB" value={form.image_url} onChange={(v) => set("image_url", v)} error={errors.image_url} />
+          <AssetField onUploaded={onUploaded} kind="image" label="Foto · WebP, JPEG o PNG hasta 3 MB" value={form.image_url} onChange={(v) => set("image_url", v)} error={errors.image_url} />
         </div>
         <AssetField
+          onUploaded={onUploaded}
           kind="glb"
           label="Modelo .glb"
           optional
@@ -181,7 +213,7 @@ function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDe
           }}
           error={errors.model_glb_url}
         />
-        <AssetField kind="usdz" label="Modelo .usdz (iOS)" optional value={form.model_usdz_url} onChange={(v) => set("model_usdz_url", v)} error={errors.model_usdz_url} />
+        <AssetField onUploaded={onUploaded} kind="usdz" label="Modelo .usdz (iOS)" optional value={form.model_usdz_url} onChange={(v) => set("model_usdz_url", v)} error={errors.model_usdz_url} />
         <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
           Modelos hasta 10 MB; a partir de 6 MB se avisa por peso. Sin .usdz, iOS genera la vista AR desde el .glb.
         </p>
@@ -203,7 +235,7 @@ function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDe
               />
             ))}
           </div>
-          {errors.dimensions_cm && <span className="text-xs text-status-urgent">{errors.dimensions_cm}</span>}
+          {errors.dimensions_cm && <span className="text-xs text-status-urgent-ink">{errors.dimensions_cm}</span>}
         </fieldset>
 
         {form.model_glb_url && (
@@ -236,7 +268,7 @@ function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDe
                 if (await onDelete(dish.id)) onClose();
                 else setConfirmDelete(false);
               }}
-              className="flex h-12 items-center gap-2 bg-status-urgent px-4 text-sm font-semibold text-foreground"
+              className="flex h-12 items-center gap-2 bg-status-urgent px-4 text-sm font-semibold text-white"
             >
               <Trash2 aria-hidden strokeWidth={1.5} className="size-4" />
               Confirmar borrado
@@ -245,7 +277,7 @@ function EditorBody({ dish, categories, defaultCategoryId, onClose, onSave, onDe
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="flex h-12 items-center gap-2 px-3 text-sm text-muted-foreground hover:text-status-urgent"
+              className="flex h-12 items-center gap-2 px-3 text-sm text-muted-foreground hover:text-status-urgent-ink"
             >
               <Trash2 aria-hidden strokeWidth={1.5} className="size-4" />
               Borrar plato

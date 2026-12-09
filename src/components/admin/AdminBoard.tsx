@@ -85,8 +85,8 @@ export function AdminBoard({ staff }: { staff: { display_name: string; role: Sta
             className={cn(
               "border-b px-5 py-3 text-sm",
               notice.kind === "error"
-                ? "border-status-urgent bg-status-urgent/10 text-status-urgent"
-                : "border-status-ok bg-status-ok/10 text-status-ok",
+                ? "border-status-urgent bg-status-urgent/10 text-status-urgent-ink"
+                : "border-status-ok bg-status-ok/10 text-status-ok-ink",
             )}
           >
             {notice.text}

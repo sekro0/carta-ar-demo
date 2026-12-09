@@ -84,12 +84,12 @@ export function HubLive({ initial }: { initial: HubStatus }) {
           </h2>
           <p className="mt-1 text-sm">Entrás a la Mesa 01 como comensal, sin pasos intermedios.</p>
         </div>
-        <div className="grid flex-1 place-items-center p-8">
-          <div className="bg-white p-5">
+        <div className="grid flex-1 place-items-center p-5 sm:p-8">
+          <div className="w-full max-w-[340px] bg-white p-5">
             {url ? (
-              <QRCodeSVG data-testid="hub-qr" data-url={url} value={url} size={300} level="M" marginSize={0} fgColor="#111214" bgColor="#FFFFFF" title="QR de la Mesa 01" />
+              <QRCodeSVG data-testid="hub-qr" data-url={url} value={url} size={300} level="M" marginSize={0} fgColor="#111214" bgColor="#FFFFFF" title="QR de la Mesa 01" className="block h-auto w-full" />
             ) : (
-              <div className="size-[300px]" />
+              <div className="aspect-square w-full" />
             )}
           </div>
         </div>

@@ -168,14 +168,14 @@ function TableRow({ table, nextOrder, run }: { table: AdminTable | null; nextOrd
             title={isOpen ? "Cerrala desde el salón antes de borrarla" : undefined}
             aria-label={`Borrar ${table.code}`}
             onClick={() => run((db) => deleteTable(db, table.id), "Mesa borrada")}
-            className="grid size-11 place-items-center text-muted-foreground hover:text-status-urgent disabled:opacity-30"
+            className="grid size-11 place-items-center text-muted-foreground hover:text-status-urgent-ink disabled:opacity-30"
           >
             <Trash2 aria-hidden strokeWidth={1.5} className="size-4" />
           </button>
         )}
       </div>
       {Object.keys(errors).length > 0 && (
-        <p className="col-span-full text-xs text-status-urgent">{Object.values(errors).join(" · ")}</p>
+        <p className="col-span-full text-xs text-status-urgent-ink">{Object.values(errors).join(" · ")}</p>
       )}
     </form>
   );

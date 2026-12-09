@@ -13,11 +13,13 @@ type Props = {
   label: string;
   value: string;
   onChange: (url: string) => void;
+  /** Avisa cada archivo subido a Storage, para que el editor limpie los que no se guarden. */
+  onUploaded?: (url: string) => void;
   error?: string;
   optional?: boolean;
 };
 
-export function AssetField({ kind, label, value, onChange, error, optional }: Props) {
+export function AssetField({ kind, label, value, onChange, onUploaded, error, optional }: Props) {
   const inputId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +37,9 @@ export function AssetField({ kind, label, value, onChange, error, optional }: Pr
     }
     setBusy(true);
     try {
-      onChange(await uploadAsset(createClient(), kind, file, check.contentType));
+      const url = await uploadAsset(createClient(), kind, file, check.contentType);
+      onUploaded?.(url);
+      onChange(url);
       setWarning(check.warning);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "No se pudo subir el archivo");
@@ -96,7 +100,7 @@ export function AssetField({ kind, label, value, onChange, error, optional }: Pr
         />
       </div>
       {(problem ?? error) && (
-        <p role="alert" className="text-xs text-status-urgent">
+        <p role="alert" className="text-xs text-status-urgent-ink">
           {problem ?? error}
         </p>
       )}

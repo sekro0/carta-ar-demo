@@ -7,6 +7,7 @@ import { resetDemo, saveVenue, type AdminData } from "@/lib/db/admin";
 import { venueSchema, type VenueInput } from "@/lib/validators/admin";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { onAccent } from "@/lib/color";
 import { Field, PanelTitle, fieldErrors, inputClass } from "./fields";
 import type { Run } from "./AdminBoard";
 
@@ -101,7 +102,7 @@ export function IdentityTab({ data, run }: { data: AdminData; run: Run }) {
             <p className="mt-2 font-display text-lg italic text-[#645E56]">{form.venue_subtitle}</p>
             <div className="mt-6 flex items-center justify-between border-t border-[#E2DDD4] pt-4">
               <span className="font-mono text-sm tnum">{formatPrice(1250000, form.currency_symbol || "$")}</span>
-              <span className="px-4 py-2.5 text-sm font-medium text-[#F6F4EF]" style={{ backgroundColor: accent }}>
+              <span className="px-4 py-2.5 text-sm font-medium" style={{ backgroundColor: accent, color: onAccent(accent) }}>
                 Agregar al pedido
               </span>
             </div>
@@ -128,7 +129,7 @@ function ResetDemo({ run }: { run: Run }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-12 w-fit items-center gap-2 border border-status-urgent px-5 text-sm font-semibold text-status-urgent hover:bg-status-urgent/10"
+        className="flex h-12 w-fit items-center gap-2 border border-status-urgent px-5 text-sm font-semibold text-status-urgent-ink hover:bg-status-urgent/10"
       >
         <RotateCcw aria-hidden strokeWidth={1.5} className="size-4" />
         Reiniciar escenario de demo
@@ -154,7 +155,7 @@ function ResetDemo({ run }: { run: Run }) {
                 setBusy(false);
                 if (ok) setOpen(false);
               }}
-              className="h-12 bg-status-urgent text-sm font-semibold text-foreground active:scale-[0.98] disabled:opacity-50"
+              className="h-12 bg-status-urgent text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50"
             >
               {busy ? "Reiniciando" : "Reiniciar ahora"}
             </button>

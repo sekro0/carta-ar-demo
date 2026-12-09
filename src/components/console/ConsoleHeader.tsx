@@ -35,7 +35,7 @@ export function ConsoleHeader({ staff, sound, connected }: Props) {
             href={n.href}
             aria-current={pathname === n.href ? "page" : undefined}
             className={cn(
-              "flex items-center border-r border-border px-5 text-sm font-semibold uppercase tracking-[0.14em]",
+              "flex items-center border-r border-border px-3 text-sm font-semibold uppercase tracking-[0.08em] sm:px-5 sm:tracking-[0.14em]",
               pathname === n.href ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -61,7 +61,7 @@ export function ConsoleHeader({ staff, sound, connected }: Props) {
             onClick={sound.toggle}
             aria-pressed={sound.enabled}
             className={cn(
-              "flex min-w-12 items-center gap-2 border-l border-border px-4 text-sm",
+              "flex min-w-12 items-center justify-center gap-2 border-l border-border px-3 text-sm sm:px-4",
               sound.enabled ? "text-foreground" : "text-muted-foreground",
             )}
           >
@@ -70,11 +70,11 @@ export function ConsoleHeader({ staff, sound, connected }: Props) {
             ) : (
               <VolumeX aria-hidden strokeWidth={1.5} className="size-5" />
             )}
-            <span>Sonido: {sound.enabled ? "Activado" : "Silenciado"}</span>
+            <span className="sr-only sm:not-sr-only">Sonido: {sound.enabled ? "Activado" : "Silenciado"}</span>
           </button>
         )}
         <form action={signOut} className="flex border-l border-border">
-          <button type="submit" className="flex min-w-12 items-center gap-2 px-4 text-sm text-muted-foreground hover:text-foreground">
+          <button type="submit" className="flex min-w-12 items-center justify-center gap-2 px-3 text-sm text-muted-foreground hover:text-foreground sm:px-4">
             <LogOut aria-hidden strokeWidth={1.5} className="size-5" />
             <span className="hidden lg:inline">{staff.display_name}</span>
             <span className="sr-only lg:hidden">Cerrar sesión de {staff.display_name}</span>

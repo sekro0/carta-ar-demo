@@ -1,0 +1,37 @@
+{
+  "id": "/staff",
+  "name": "Panel de salón",
+  "short_name": "Salón",
+  "description": "Panel de salón",
+  "start_url": "/staff",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/icons/staff-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/staff-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/staff-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

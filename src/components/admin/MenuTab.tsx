@@ -24,10 +24,10 @@ export function MenuTab({ data, run }: { data: AdminData; run: Run }) {
   const firstCategory = data.categories[0]?.id ?? "";
 
   return (
-    <div className="grid gap-6 p-5 lg:grid-cols-[320px_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       <Categories categories={data.categories} dishes={data.dishes} run={run} />
 
-      <section aria-labelledby="dishes-title" className="grid content-start gap-4">
+      <section aria-labelledby="dishes-title" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
         <PanelTitle
           aside={
             <button
@@ -105,7 +105,7 @@ function DishLine({ dish, currency, run, onEdit }: { dish: AdminDish; currency: 
         }}
         className={cn(
           "flex h-12 w-36 shrink-0 items-center gap-2.5 border px-3 text-sm font-semibold transition-colors duration-150 disabled:opacity-60",
-          dish.is_available ? "border-status-ok text-status-ok" : "border-status-urgent text-status-urgent",
+          dish.is_available ? "border-status-ok text-status-ok-ink" : "border-status-urgent text-status-urgent-ink",
         )}
       >
         <span aria-hidden className={cn("size-2.5 rounded-full", dish.is_available ? "bg-status-ok" : "bg-status-urgent")} />
@@ -158,7 +158,7 @@ function Categories({ categories, dishes, run }: { categories: AdminCategory[]; 
             <Plus aria-hidden strokeWidth={1.5} className="size-4" />
           </button>
         </div>
-        {error && <p className="text-xs text-status-urgent">{error}</p>}
+        {error && <p className="text-xs text-status-urgent-ink">{error}</p>}
       </form>
     </section>
   );
@@ -199,7 +199,7 @@ function CategoryLine({ category, count, run }: { category: AdminCategory; count
         title={count > 0 ? "Tiene platos" : undefined}
         onClick={() => run((db) => deleteCategory(db, category.id), "Categoría borrada")}
         aria-label={`Borrar ${category.name}`}
-        className="grid size-12 shrink-0 place-items-center text-muted-foreground hover:text-status-urgent disabled:opacity-30"
+        className="grid size-12 shrink-0 place-items-center text-muted-foreground hover:text-status-urgent-ink disabled:opacity-30"
       >
         <Trash2 aria-hidden strokeWidth={1.5} className="size-4" />
       </button>

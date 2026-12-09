@@ -5,7 +5,12 @@ import { KitchenBoard } from "@/components/kds/KitchenBoard";
 import { BoardSkeleton } from "@/components/console/BoardSkeleton";
 import { AccessDenied } from "@/components/console/AccessDenied";
 
-export const metadata: Metadata = { title: "Cocina" };
+export const metadata: Metadata = {
+  title: "Cocina",
+  manifest: "/kds.manifest.json",
+  appleWebApp: { capable: true, title: "Cocina", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/kds-180.png" },
+};
 
 export default function KdsPage() {
   return (
