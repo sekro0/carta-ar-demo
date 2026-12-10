@@ -15,7 +15,7 @@ import { IdentityTab } from "./IdentityTab";
 export type Run = (action: (db: ReturnType<typeof createClient>) => Promise<unknown>, success?: string) => Promise<boolean>;
 
 const TABS = [
-  { id: "menu", label: "Carta y assets 3D" },
+  { id: "menu", label: "Carta y fotos" },
   { id: "tables", label: "Mesas y QR" },
   { id: "identity", label: "Identidad y demo" },
 ] as const;

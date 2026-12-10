@@ -31,7 +31,7 @@ async function TableMenu({ params, searchParams }: Props) {
   if (!menu) notFound();
 
   const accent = HEX.test(menu.venue.accent_color) ? menu.venue.accent_color : "#9E472A";
-  const arDishId = typeof query.ar === "string" ? query.ar : null;
+  const plateDishId = typeof query.plato === "string" ? query.plato : null;
 
   const session = await getCookieSession();
   const sessionId = session && session.id === menu.table.activeSessionId ? session.id : null;
@@ -54,7 +54,7 @@ async function TableMenu({ params, searchParams }: Props) {
           calls,
         }}
       >
-        <MenuView menu={menu} initialArDishId={arDishId} />
+        <MenuView menu={menu} initialPlateDishId={plateDishId} />
       </TableSessionProvider>
     </>
   );

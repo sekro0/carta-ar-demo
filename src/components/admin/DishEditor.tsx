@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Box, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { removeAssets, type AdminCategory, type AdminDish } from "@/lib/db/admin";
 import { createClient } from "@/lib/supabase/browser";
@@ -9,7 +9,7 @@ import { dishSchema, type DishInput } from "@/lib/validators/admin";
 import { cn } from "@/lib/utils";
 import { AssetField } from "./AssetField";
 import { Field, fieldErrors, inputClass } from "./fields";
-import { ModelPreview } from "./ModelPreview";
+import { PlateScaleReference } from "@/components/menu/PlateScaleReference";
 
 type Form = {
   name: string;
@@ -21,15 +21,12 @@ type Form = {
   tags: string;
   is_available: boolean;
   image_url: string;
-  model_glb_url: string;
-  model_usdz_url: string;
-  width: string;
-  height: string;
-  depth: string;
+  topdown_image_url: string;
+  plate_diameter_cm: string;
+  portion_label: string;
 };
 
 function toForm(dish: AdminDish | null, categoryId: string): Form {
-  const d = dish?.dimensions_cm as { width?: number; height?: number; depth?: number } | null | undefined;
   return {
     name: dish?.name ?? "",
     category_id: dish?.category_id ?? categoryId,
@@ -40,30 +37,24 @@ function toForm(dish: AdminDish | null, categoryId: string): Form {
     tags: dish?.dietary_tags.join(", ") ?? "",
     is_available: dish?.is_available ?? true,
     image_url: dish?.image_url ?? "",
-    model_glb_url: dish?.model_glb_url ?? "",
-    model_usdz_url: dish?.model_usdz_url ?? "",
-    width: d?.width ? String(d.width) : "",
-    height: d?.height ? String(d.height) : "",
-    depth: d?.depth ? String(d.depth) : "",
+    topdown_image_url: dish?.topdown_image_url ?? "",
+    plate_diameter_cm: dish?.plate_diameter_cm ? String(dish.plate_diameter_cm) : "",
+    portion_label: dish?.portion_label ?? "",
   };
 }
 
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v.replace(",", ".")));
 
 function toInput(f: Form): { values?: DishInput; errors: Record<string, string> } {
-  const dims = [f.width, f.height, f.depth];
-  const filled = dims.filter((v) => v.trim() !== "").length;
-  if (filled > 0 && filled < 3) return { errors: { dimensions_cm: "Completá ancho, alto y profundidad, o dejá los tres vacíos." } };
-
   const parsed = dishSchema.safeParse({
     category_id: f.category_id,
     name: f.name,
     description: f.description,
     price_cents: Math.round(num(f.price) * 100),
     image_url: f.image_url,
-    model_glb_url: f.model_glb_url.trim() || null,
-    model_usdz_url: f.model_usdz_url.trim() || null,
-    dimensions_cm: filled ? { width: num(f.width), height: num(f.height), depth: num(f.depth) } : null,
+    topdown_image_url: f.topdown_image_url.trim() || null,
+    plate_diameter_cm: f.plate_diameter_cm.trim() ? num(f.plate_diameter_cm) : null,
+    portion_label: f.portion_label.trim() || null,
     dietary_tags: f.tags
       .split(",")
       .map((t) => t.trim())
@@ -75,11 +66,11 @@ function toInput(f: Form): { values?: DishInput; errors: Record<string, string> 
   if (!parsed.success) {
     const errors = fieldErrors(parsed.error.issues);
     if (errors.price_cents) errors.price_cents = "Precio inválido";
-    if (errors.dimensions_cm) errors.dimensions_cm = "Medidas en cm mayores a 0";
+    if (errors.plate_diameter_cm) errors.plate_diameter_cm = "Diámetro entero entre 8 y 60 cm";
     return { errors };
   }
-  if (parsed.data.model_usdz_url && !parsed.data.model_glb_url)
-    return { errors: { model_glb_url: "El .usdz acompaña a un .glb: cargá primero el .glb." } };
+  if (parsed.data.topdown_image_url && !parsed.data.plate_diameter_cm)
+    return { errors: { plate_diameter_cm: "Cargá el diámetro real del plato para mostrar la foto cenital." } };
   return { values: parsed.data, errors: {} };
 }
 
@@ -117,7 +108,7 @@ export function DishEditor(props: Props) {
           onClose={cancel}
           onUploaded={(url) => uploaded.current.add(url)}
           onSaved={(v) => {
-            dropUnused([v.image_url, v.model_glb_url, v.model_usdz_url]);
+            dropUnused([v.image_url, v.topdown_image_url]);
             props.onClose();
           }}
         />
@@ -138,10 +129,11 @@ function EditorBody({
 }: Props & { onUploaded: (url: string) => void; onSaved: (values: DishInput) => void }) {
   const [form, setForm] = useState(() => toForm(dish, defaultCategoryId));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const typed = num(form.plate_diameter_cm);
+  const previewDiameter = Number.isInteger(typed) && typed >= 8 && typed <= 60 ? typed : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,57 +191,40 @@ function EditorBody({
         </Field>
 
         <div className="sm:col-span-2">
-          <AssetField onUploaded={onUploaded} kind="image" label="Foto · WebP, JPEG o PNG hasta 3 MB" value={form.image_url} onChange={(v) => set("image_url", v)} error={errors.image_url} />
+          <AssetField onUploaded={onUploaded} name="image" label="Foto de carta · WebP, JPEG o PNG hasta 4 MB" value={form.image_url} onChange={(v) => set("image_url", v)} error={errors.image_url} />
         </div>
-        <AssetField
-          onUploaded={onUploaded}
-          kind="glb"
-          label="Modelo .glb"
-          optional
-          value={form.model_glb_url}
-          onChange={(v) => {
-            set("model_glb_url", v);
-            setPreview(false);
-          }}
-          error={errors.model_glb_url}
-        />
-        <AssetField onUploaded={onUploaded} kind="usdz" label="Modelo .usdz (iOS)" optional value={form.model_usdz_url} onChange={(v) => set("model_usdz_url", v)} error={errors.model_usdz_url} />
-        <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
-          Modelos hasta 10 MB; a partir de 6 MB se avisa por peso. Sin .usdz, iOS genera la vista AR desde el .glb.
-        </p>
+        <div className="sm:col-span-2">
+          <AssetField
+            onUploaded={onUploaded}
+            name="topdown"
+            label="Foto cenital (desde arriba, ideal PNG sin fondo o circular)"
+            optional
+            value={form.topdown_image_url}
+            onChange={(v) => set("topdown_image_url", v)}
+            error={errors.topdown_image_url}
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
+            Tomada a 90°, recortada al borde del plato: el borde de la foto se toma como el borde del plato real.
+          </p>
+        </div>
+        <Field label="Diámetro real del plato (cm)" hint="Medido de borde a borde, ej: 26" error={errors.plate_diameter_cm}>
+          <input inputMode="numeric" value={form.plate_diameter_cm} onChange={(e) => set("plate_diameter_cm", e.target.value)} className={cn(inputClass, "font-mono tnum")} />
+        </Field>
+        <Field label="Porción / peso" hint="Ej: 350 g · Para 1 persona" error={errors.portion_label}>
+          <input value={form.portion_label} maxLength={60} onChange={(e) => set("portion_label", e.target.value)} className={inputClass} />
+        </Field>
 
-        <fieldset className="grid gap-2 sm:col-span-2">
-          <legend className="mb-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-            Medidas reales del plato (cm) · escala 1:1 en AR
-          </legend>
-          <div className="grid grid-cols-3 gap-3">
-            {(["width", "height", "depth"] as const).map((k) => (
-              <input
-                key={k}
-                aria-label={{ width: "Ancho (cm)", height: "Alto (cm)", depth: "Profundidad (cm)" }[k]}
-                placeholder={{ width: "Ancho", height: "Alto", depth: "Profundidad" }[k]}
-                inputMode="decimal"
-                value={form[k]}
-                onChange={(e) => set(k, e.target.value)}
-                className={cn(inputClass, "font-mono tnum")}
-              />
-            ))}
-          </div>
-          {errors.dimensions_cm && <span className="text-xs text-status-urgent-ink">{errors.dimensions_cm}</span>}
-        </fieldset>
-
-        {form.model_glb_url && (
-          <div className="grid gap-3 sm:col-span-2">
-            <button
-              type="button"
-              onClick={() => setPreview((p) => !p)}
-              aria-expanded={preview}
-              className="flex h-12 w-fit items-center gap-2 border border-border px-4 text-sm hover:border-foreground"
-            >
-              <Box aria-hidden strokeWidth={1.5} className="size-4" />
-              {preview ? "Cerrar vista previa 3D" : "Ver vista previa 3D"}
-            </button>
-            {preview && <ModelPreview src={form.model_glb_url} alt={`Modelo 3D de ${form.name}`} />}
+        {previewDiameter && (form.topdown_image_url || form.image_url) && (
+          <div className="grid gap-2 sm:col-span-2" data-testid="plate-preview">
+            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+              Vista previa · proporción real
+            </span>
+            <PlateScaleReference
+              imageUrl={form.topdown_image_url || form.image_url}
+              diameterCm={previewDiameter}
+              name={form.name || "Plato"}
+              className="w-full border border-border"
+            />
           </div>
         )}
 

@@ -115,7 +115,7 @@ test("hub, login y admin: sin overflow en celular ni tablet, consola sin serif",
       await audit(page, `${path} @${width}`);
     }
     await adminPage.setViewportSize({ width, height: 900 });
-    for (const tab of ["Carta y assets 3D", "Mesas y QR", "Identidad y demo"]) {
+    for (const tab of ["Carta y fotos", "Mesas y QR", "Identidad y demo"]) {
       await adminPage.getByRole("tab", { name: tab }).click();
       await audit(adminPage, `/admin ${tab} @${width}`);
     }

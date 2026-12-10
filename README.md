@@ -1,11 +1,11 @@
-# Carta 3D/AR white-label
+# Carta digital white-label
 
 Sistema para restaurantes con cuatro partes:
 
-- **`/m/[código]`:** carta para el comensal con platos en 3D y AR a escala real 1:1, carrito compartido por mesa, envío de pedidos y llamado al mozo.
+- **`/m/[código]`:** carta para el comensal con **Ver en tu plato** (la foto real del plato, en proporción real, sobre su plato en la cámara), carrito compartido por mesa, envío de pedidos y llamado al mozo.
 - **`/staff`:** panel de salón.
 - **`/kds`:** pantalla de cocina.
-- **`/admin`:** carta, assets 3D, QRs e identidad del local.
+- **`/admin`:** carta, fotos cenitales, QRs e identidad del local.
 
 El hub `/` sirve para hacer la demo en persona. Está hecho con Next.js 16 (App Router) y Supabase (Postgres, Realtime, Auth y Storage). La especificación completa está en `Plan-completo.md` y las reglas del proyecto en `CLAUDE.md`.
 
@@ -21,7 +21,7 @@ El hub `/` sirve para hacer la demo en persona. Está hecho con Next.js 16 (App 
    Las migraciones de `supabase/migrations/` crean las tablas, RLS, Realtime, los buckets de Storage y las funciones atómicas (`place_order`, `open_table`, `reset_demo`…).
 4. Levantá la app con `npm run dev` y abrí `http://localhost:3000`.
 
-Para probar en celulares de la misma red, abrí el hub con la IP de la notebook (por ejemplo `http://192.168.0.16:3000`). Los QR se arman con la dirección desde la que abriste la página. AR con WebXR exige HTTPS; Scene Viewer y Quick Look funcionan igual. Para una demo sin sorpresas, usá el deploy de Vercel.
+Para probar en celulares de la misma red, abrí el hub con la IP de la notebook (por ejemplo `http://192.168.0.16:3000`). Los QR se arman con la dirección desde la que abriste la página. La cámara del navegador exige HTTPS fuera de `localhost`: por IP local el visor cae a la referencia de escala. Para una demo sin sorpresas, usá el deploy de Vercel.
 
 ## Variables de entorno
 
@@ -64,34 +64,27 @@ Para instalar:
 
 Los íconos se regeneran con `node scripts/generate-icons.mjs`.
 
-## Reemplazar los modelos de prueba por platos reales
+## Cargar las fotos "Ver en tu plato"
 
-Los 4 modelos de muestra están en `public/models/*.glb` (CC0 de Poly Haven, escalados a medida real). Para cargar un plato propio:
+El comensal toca **Ver en tu plato** y ve la foto real del plato, tomada desde arriba, apoyada sobre su plato en la cámara del celular, con un aro guía del diámetro real. En desktop, o si no da permiso de cámara, ve la foto en proporción exacta junto a un plato estándar de 26 cm y una regla en cm.
 
-1. **Escaneo:** hacé fotogrametría del plato real (Polycam, RealityScan o Object Capture en iPhone con LiDAR). Fotografiá el plato servido, con luz difusa y sin reflejos fuertes.
-2. **Escala en Blender:**
-   - *Scene Properties → Units*: `Metric`, `Unit Scale 1.0`, `Length: Centimeters` (solo para leer cómodo).
-   - Medí el plato real con una regla y escalá el modelo hasta que sus *Dimensions* coincidan. Un plato de 28 cm tiene que medir `0.28 m` de ancho.
-   - Aplicá la escala con `Ctrl+A → Scale`. El modelo tiene que quedar con escala `1, 1, 1`.
-   - Llevá el origen al centro de la base y apoyá el plato en `Z = 0`. La AR lo posa sobre la mesa desde ese punto.
-   - Borrá todo lo que no sea el plato (mesa del escaneo, ruido). Un mesh limpio de 30k a 80k triángulos alcanza.
-3. **Exportar el GLB:** *File → Export → glTF 2.0*, formato `glTF Binary (.glb)`, `+Y Up` activado, `Apply Modifiers` activado.
-4. **Comprimir (Draco + texturas):**
-   ```bash
-   npx @gltf-transform/cli optimize plato.glb plato-opt.glb --compress draco --texture-compress webp --texture-size 2048
-   npx @gltf-transform/cli inspect plato-opt.glb   # revisá que el bounding box siga en metros
-   ```
-   `<model-viewer>` decodifica Draco y WebP sin configuración extra.
-5. **USDZ para iOS (opcional):** Quick Look no soporta Draco. Generalo desde el GLB **sin comprimir** con Reality Converter (macOS) o `usdzconvert`, y verificá la escala en el preview. Si no cargás `.usdz`, iOS arma la vista AR a partir del `.glb`.
-6. **Peso:**
-   - Objetivo menos de 4 MB por modelo.
-   - El panel avisa desde 6 MB y rechaza más de 10 MB.
-   - Las fotos van en WebP, JPEG o PNG hasta 3 MB.
-7. **Cargarlo:**
-   - En `/admin` → *Carta y assets 3D* → editá el plato y subí el `.glb` (y el `.usdz`). Usá *Ver vista previa 3D* para controlarlo.
-   - Completá **ancho, alto y profundidad en cm** con las medidas reales: se muestran en el visor como ficha de escala.
-   - Si cancelás, los archivos subidos en esa edición se borran de Storage.
-   - Alternativa sin panel: copiá el archivo a `public/models/` y referencialo como `/models/plato.glb`.
+Los 6 platos de muestra están en `public/plates/*.webp`: fotos de Unsplash recortadas al borde del plato. La hamburguesa no tiene foto cenital y por eso no ofrece el visor. Para cargar un plato propio:
+
+1. **Foto cenital:**
+   - Cámara a 90°, justo encima del centro del plato. Si la tomás en ángulo, el plato sale ovalado.
+   - Luz difusa, sin sombras duras ni reflejos.
+   - El celular a unos 40–50 cm, sin zoom digital.
+2. **Recorte:** encuadre cuadrado y recortado justo al borde del plato. **El borde de la foto se toma como el borde del plato real.** Si exportás un PNG o WebP sin fondo (solo la comida), el lienzo cuadrado igual representa el diámetro del plato.
+3. **Peso:** WebP, JPEG o PNG hasta 4 MB; desde 2 MB el panel avisa. Con 900 × 900 px alcanza. El tipo se valida por el contenido del archivo, no por la extensión.
+4. **Cargarla:**
+   - En `/admin` → *Carta y fotos* → editá el plato.
+   - Subí la **Foto cenital**.
+   - Completá **Diámetro real del plato (cm)**, medido con una regla de borde a borde, y **Porción / peso** (por ejemplo `350 g · Para 1 persona`).
+   - La vista previa del editor muestra el plato a escala junto a la referencia de 26 cm.
+   - Si cancelás o reemplazás la foto, los archivos subidos en esa edición se borran de Storage.
+   - Alternativa sin panel: copiá el archivo a `public/plates/` y referencialo como `/plates/plato.webp`.
+
+Sin foto cenital, el visor usa la foto de carta. Funciona, pero solo se ve bien si esa foto también es cenital.
 
 ## Guion de demo presencial (3 minutos)
 
@@ -109,7 +102,7 @@ Los 4 modelos de muestra están en `public/models/*.glb` (CC0 de Poly Haven, esc
 | Tiempo | Qué mostrás | Qué decís |
 |---|---|---|
 | 0:00–0:20 | Hub en la notebook con el QR grande | "Escanealo con la cámara, como lo haría un cliente." |
-| 0:20–1:00 | En su celular: carta con su nombre → *Bife de chorizo* → **Ver en 3D** → **Ver en tu mesa** | "Este es el tamaño real del plato. Así se elige sin preguntar." |
+| 0:20–1:00 | En su celular: carta con su nombre → *Bife de chorizo* → **Ver en tu plato** → alinea el aro con su plato | "Esta es la porción real, sobre tu plato. Así se elige sin preguntar." |
 | 1:00–1:30 | Agrega el plato con una nota ("a punto") → **Enviar pedido a cocina** → **Llamar al mozo** | "El pedido llega directo, sin que nadie lo anote." |
 | 1:30–2:10 | Tablet: el llamado suena y el cronómetro corre → **Voy**. En su celular aparece *Mozo en camino* | "El salón ve quién espera y hace cuánto. Ámbar a los 2 minutos, rojo a los 4." |
 | 2:10–2:40 | `/kds`: **Iniciar preparación** → **Marcar listo para retirar** → en la tablet, **Entregado**. Su celular sigue cada paso | "Cocina, salón y cliente ven el mismo estado al instante." |
@@ -119,27 +112,27 @@ Al terminar, **Reiniciar escenario de demo** deja todo listo para la próxima re
 
 ## Checklist de prueba física
 
-**iOS (Safari + AR Quick Look), iPhone con iOS 16 o superior**
+**iOS (Safari), iPhone con iOS 16 o superior**
 - [ ] El QR del hub abre `/m/M01` desde la app Cámara, sin pasos intermedios.
 - [ ] La carta no tiene scroll horizontal y la barra inferior respeta el área segura (notch y home indicator).
-- [ ] *Ver en 3D* carga el modelo y se puede rotar con el dedo; el scroll de la página sigue funcionando.
-- [ ] *Ver en tu mesa* abre Quick Look y el plato aparece apoyado sobre la mesa.
-- [ ] Escala: medí con una regla o un plato real; coincide con las medidas de la ficha (±1 cm).
-- [ ] El pellizco **no** cambia el tamaño (`allowsContentScaling=0`).
-- [ ] Al volver de Quick Look, Safari conserva la carta y el carrito.
-- [ ] Abrir y cerrar 5 modelos seguidos no cuelga la pestaña (un solo contexto WebGL).
+- [ ] *Ver en tu plato* pide permiso de cámara y abre la cámara trasera a pantalla completa.
+- [ ] Con el deslizador, el aro calza con el borde de un plato real de la mesa; la comida queda apoyada encima.
+- [ ] Escala: con el aro alineado a un plato de 26 cm, la ficha dice el diámetro real del plato servido.
+- [ ] El botón del aro lo oculta y deja solo la comida; *Restablecer tamaño* vuelve al tamaño inicial.
+- [ ] Al cerrar el visor, el indicador de cámara de iOS se apaga al instante.
+- [ ] Si se niega el permiso, aparece la referencia de escala y *Reintentar cámara*.
+- [ ] *Agregar al pedido* desde el visor suma el plato al carrito de la mesa.
 - [ ] Pedido y llamado llegan a `/staff` y `/kds` en menos de 2 s.
 
-**Android (Chrome + Scene Viewer), equipo con ARCore y "Servicios de Google Play para RA"**
+**Android (Chrome)**
 - [ ] El QR abre `/m/M01` en Chrome.
-- [ ] *Ver en tu mesa* abre Scene Viewer (o WebXR en Chrome con HTTPS) y detecta la superficie de la mesa.
-- [ ] Escala fija: el plato mide lo mismo que el real y el pellizco no lo agranda (`resizable=false`).
-- [ ] Al volver, Chrome conserva la carta y el carrito.
+- [ ] *Ver en tu plato* abre la cámara trasera, y el aro y la foto se calibran igual que en iOS.
+- [ ] Al cerrar el visor se apaga la cámara (desaparece el indicador verde).
 - [ ] La PWA de `/staff` se instala y abre en pantalla completa; el sonido de llamado se escucha con la pantalla encendida.
 
 **Desktop**
-- [ ] El visor 3D rota con el mouse.
-- [ ] *Proyectar en tu mesa* muestra el QR del plato para abrirlo en el celular.
+- [ ] *Ver en tu plato* muestra la foto a proporción real junto al plato de 26 cm, los cubiertos y la regla.
+- [ ] *Probar con cámara en tu celular* muestra el QR que abre ese plato en el celular (`?plato=`).
 
 ## Verificación automática
 
@@ -153,7 +146,8 @@ La suite cubre:
 - Carta, sesiones y carrito compartido.
 - Pedidos y llamados.
 - Flujo salón → cocina → entrega.
-- Panel admin (identidad en vivo, stock, uploader, QRs y reinicio).
+- Visor *Ver en tu plato*: cámara con dispositivo falso, calibración del aro, apagado de la cámara al cerrar, referencia de escala sin permiso y en desktop, QR `?plato=`.
+- Panel admin (identidad en vivo, stock, foto cenital con validación por magic bytes, QRs y reinicio).
 - Hub.
 - Auditoría: sin overflow de 360 a 430 px en la carta, tablet y celular en consola, botones táctiles de 48 px o más, sin emojis, tipografía por estética y manifests PWA.
 

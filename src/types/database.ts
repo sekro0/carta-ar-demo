@@ -76,47 +76,47 @@ export type Database = {
           category_id: string;
           description: string;
           dietary_tags: string[];
-          dimensions_cm: Json | null;
           id: string;
           image_url: string;
           is_available: boolean;
-          model_glb_url: string | null;
-          model_usdz_url: string | null;
           name: string;
+          plate_diameter_cm: number | null;
+          portion_label: string | null;
           prep_time_min: number;
           price_cents: number;
           sort_order: number;
+          topdown_image_url: string | null;
         };
         ComputedFields: never;
         Insert: {
           category_id: string;
           description?: string;
           dietary_tags?: string[];
-          dimensions_cm?: Json | null;
           id?: string;
           image_url: string;
           is_available?: boolean;
-          model_glb_url?: string | null;
-          model_usdz_url?: string | null;
           name: string;
+          plate_diameter_cm?: number | null;
+          portion_label?: string | null;
           prep_time_min?: number;
           price_cents: number;
           sort_order?: number;
+          topdown_image_url?: string | null;
         };
         Update: {
           category_id?: string;
           description?: string;
           dietary_tags?: string[];
-          dimensions_cm?: Json | null;
           id?: string;
           image_url?: string;
           is_available?: boolean;
-          model_glb_url?: string | null;
-          model_usdz_url?: string | null;
           name?: string;
+          plate_diameter_cm?: number | null;
+          portion_label?: string | null;
           prep_time_min?: number;
           price_cents?: number;
           sort_order?: number;
+          topdown_image_url?: string | null;
         };
         Relationships: [
           {

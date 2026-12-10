@@ -11,8 +11,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
-    // WebGL por software en headless para que model-viewer pueda renderizar
-    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] },
+    // Cámara falsa con permiso concedido para el visor "Ver en tu plato"
+    launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
   },
   projects: [
     {

@@ -1,9 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { dimensionsSchema, type DishDimensions } from "@/lib/validators/menu";
 import type { Tables } from "@/types/database";
 
-export type Dish = Omit<Tables<"menu_items">, "dimensions_cm"> & { dimensions_cm: DishDimensions | null };
+export type Dish = Tables<"menu_items">;
 
 export type TableMenu = {
   venue: Pick<Tables<"venue_settings">, "venue_name" | "venue_subtitle" | "accent_color" | "currency_symbol" | "require_table_pin">;
@@ -33,9 +32,6 @@ export async function getTableMenu(code: string): Promise<TableMenu | null> {
       activeSessionId: table.data.active_session_id,
     },
     categories: categories.data,
-    dishes: items.data.map((item) => {
-      const dims = dimensionsSchema.safeParse(item.dimensions_cm);
-      return { ...item, dimensions_cm: dims.success ? dims.data : null };
-    }),
+    dishes: items.data,
   };
 }

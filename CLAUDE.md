@@ -1,4 +1,4 @@
-# Carta 3D/AR white-label — reglas críticas
+# Carta digital white-label — reglas críticas
 
 Spec completa: `Plan-completo.md`. Ejecutar una fase por vez; frenar en su Gate y esperar OK.
 
@@ -6,10 +6,11 @@ Spec completa: `Plan-completo.md`. Ejecutar una fase por vez; frenar en su Gate 
 - `npx tsc --noEmit` y `npm run build` con 0 errores antes de reportar.
 - Prohibido `any` y `@ts-ignore`. Tipos de DB en `src/types/database.ts` (generados con `npx supabase gen types typescript --linked`).
 
-## 3D / AR
-- `@google/model-viewer` SOLO vía `import('@google/model-viewer')` dentro de `useEffect` en un componente `'use client'`. Nunca import a nivel de módulo ni en Server Components.
-- Un único contexto WebGL activo: cero visores en tarjetas de lista. `<model-viewer>` vive solo en `DishARModal` y se desmonta al cerrar.
-- Escala 1:1: `ar-scale="fixed"` + `ios-src="...#allowsContentScaling=0"`.
+## Ver en tu plato
+- Visor único: `DishPlatePreviewModal`. Cámara trasera vía `getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })` solo con `(pointer: coarse)`; al cerrar o desmontar, `getTracks().forEach(t => t.stop())` siempre.
+- Sin cámara (desktop o permiso negado): `PlateScaleReference`, un SVG en unidades de cm junto a un plato estándar de 26 cm. La proporción sale de `plate_diameter_cm`, nunca de píxeles a ojo.
+- Convención de foto: `topdown_image_url` cenital a 90°, cuadrada y recortada al borde del plato (o PNG/WebP sin fondo: el lienzo = diámetro del plato). Sin `plate_diameter_cm`, el plato no ofrece el visor.
+- Fotos solo en el bucket `dish-images` (WebP/JPEG/PNG, hasta 4 MB, tipo validado por magic bytes).
 
 ## Seguridad
 - El comensal NUNCA escribe a Supabase desde el navegador. Toda escritura pasa por Route Handlers: Zod + cookie HttpOnly `session_token` de una `table_session` `open` + `is_available = true`.

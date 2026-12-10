@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables, TablesUpdate } from "@/types/database";
-import { ASSET_RULES, type AssetKind, type DishInput, type TableInput, type VenueInput } from "@/lib/validators/admin";
+import { IMAGE_RULE, type DishInput, type TableInput, type VenueInput } from "@/lib/validators/admin";
 
 // Escrituras del panel admin: corren en el navegador con la sesión del admin; RLS exige rol admin.
 type Db = SupabaseClient<Database>;
@@ -61,20 +61,21 @@ export async function resetDemo(db: Db) {
   return data[0];
 }
 
-export async function uploadAsset(db: Db, kind: AssetKind, file: File, contentType: string) {
-  const { bucket } = ASSET_RULES[kind];
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? kind;
+export async function uploadAsset(db: Db, file: File, contentType: string, ext: string) {
+  const { bucket } = IMAGE_RULE;
   const path = `${crypto.randomUUID()}.${ext}`;
-  const { error } = await db.storage.from(bucket).upload(path, file, { contentType, cacheControl: "31536000" });
+  // Blob con el tipo detectado: con un File sin MIME, Storage recibe application/octet-stream y lo rechaza.
+  const body = new Blob([file], { type: contentType });
+  const { error } = await db.storage.from(bucket).upload(path, body, { contentType, cacheControl: "31536000" });
   if (error) throw new Error(error.message);
   return db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
-/** Borra assets subidos por el panel (URLs públicas de nuestros buckets); ignora rutas /public y URLs externas. */
+/** Borra fotos subidas por el panel (URLs públicas de dish-images); ignora rutas /public y URLs externas. */
 export async function removeAssets(db: Db, urls: Iterable<string>) {
   const byBucket = new Map<string, string[]>();
   for (const url of urls) {
-    const match = /\/storage\/v1\/object\/public\/(dish-images|dish-models)\/(.+)$/.exec(url);
+    const match = /\/storage\/v1\/object\/public\/(dish-images)\/(.+)$/.exec(url);
     if (match) byBucket.set(match[1]!, [...(byBucket.get(match[1]!) ?? []), decodeURIComponent(match[2]!)]);
   }
   for (const [bucket, paths] of byBucket) {

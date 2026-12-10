@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Box, Clock, Info, KeyRound, Minus, Plus } from "lucide-react";
+import { Camera, Clock, Info, KeyRound, Minus, Plus } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { Dish } from "@/lib/db/menu";
-import { formatCm, formatPrice } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
 import { useTableSession } from "@/stores/table-session";
 
 type Props = {
   dish: Dish | null;
   currency: string;
   onClose: () => void;
-  onOpenAr: (dish: Dish) => void;
+  onOpenPlate: (dish: Dish) => void;
 };
 
 const MAX_QTY = 20;
 
-export function DishDetailDrawer({ dish, currency, onClose, onOpenAr }: Props) {
+export function DishDetailDrawer({ dish, currency, onClose, onOpenPlate }: Props) {
   // Conserva el último plato para que el contenido no desaparezca durante la animación de cierre.
   const [shown, setShown] = useState(dish);
   if (dish && dish !== shown) setShown(dish);
@@ -30,7 +30,7 @@ export function DishDetailDrawer({ dish, currency, onClose, onOpenAr }: Props) {
             key={shown.id}
             dish={shown}
             currency={currency}
-            onOpenAr={onOpenAr}
+            onOpenPlate={onOpenPlate}
             onAdded={onClose}
           />
         )}
@@ -42,7 +42,7 @@ export function DishDetailDrawer({ dish, currency, onClose, onOpenAr }: Props) {
 function DishDetail({
   dish,
   currency,
-  onOpenAr,
+  onOpenPlate,
   onAdded,
 }: Omit<Props, "dish" | "onClose"> & { dish: Dish; onAdded: () => void }) {
   const tableOpen = useTableSession((s) => s.isOpen);
@@ -63,7 +63,6 @@ function DishDetail({
     else setError(r.error.message);
   };
   const soldOut = !dish.is_available;
-  const dims = dish.dimensions_cm;
 
   return (
     <div className="overflow-y-auto overscroll-contain">
@@ -98,21 +97,17 @@ function DishDetail({
           )}
         </dl>
 
-        {dish.model_glb_url && (
+        {dish.plate_diameter_cm && (
           <button
             type="button"
-            onClick={() => onOpenAr(dish)}
+            onClick={() => onOpenPlate(dish)}
             className="mt-5 flex h-14 w-full items-center justify-between border border-foreground px-4 text-left transition-transform duration-150 active:scale-[0.99]"
           >
             <span className="flex items-center gap-3">
-              <Box aria-hidden strokeWidth={1.5} className="size-5" />
-              <span className="text-sm font-medium">Ver en 3D / En tu mesa</span>
+              <Camera aria-hidden strokeWidth={1.5} className="size-5" />
+              <span className="text-sm font-medium">Ver en tu plato</span>
             </span>
-            {dims && (
-              <span className="font-mono text-xs text-muted-foreground tnum">
-                {formatCm(dims.width)} × {formatCm(dims.depth)} cm
-              </span>
-            )}
+            <span className="font-mono text-xs text-muted-foreground tnum">Ø {dish.plate_diameter_cm} cm</span>
           </button>
         )}
 

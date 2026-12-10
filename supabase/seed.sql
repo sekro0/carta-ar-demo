@@ -23,31 +23,31 @@ insert into public.categories (name, sort_order) values
   ('Entradas', 1), ('Principales', 2), ('Postres', 3), ('Bebidas', 4);
 
 insert into public.menu_items
-  (category_id, name, description, price_cents, image_url, model_glb_url, model_usdz_url, dimensions_cm, dietary_tags, prep_time_min, sort_order)
-select c.id, v.name, v.description, v.price_cents, v.image_url, v.glb, v.usdz, v.dims::jsonb, v.tags, v.prep, v.sort
+  (category_id, name, description, price_cents, image_url, topdown_image_url, plate_diameter_cm, portion_label, dietary_tags, prep_time_min, sort_order)
+select c.id, v.name, v.description, v.price_cents, v.image_url, v.topdown, v.plate_cm, v.portion, v.tags, v.prep, v.sort
 from (values
   ('Entradas', 'Ensalada mediterránea',
    'Tomates cherry, pepino, aceitunas negras, cebolla morada y queso feta en cubos, con oliva y orégano.',
    980000, 'https://images.unsplash.com/photo-1625944230945-1b7dd3b949ab?w=1200&q=80&fm=webp',
-   '/models/ensalada-mediterranea.glb', null, '{"width": 24, "height": 7.2, "depth": 23.7}',
+   '/plates/ensalada.webp', 26, '280 g · Porción individual',
    array['Vegetariano', 'Sin TACC'], 8, 1),
   ('Entradas', 'Bowl tibio de salmón',
    'Salmón grillado en cubos, palta, edamame, choclo, repollo morado y huevo de codorniz.',
    1450000, 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1200&q=80&fm=webp',
-   null, null, null, array['Sin TACC'], 12, 2),
+   '/plates/bowl-salmon.webp', 18, '450 g · Bowl individual', array['Sin TACC'], 12, 2),
   ('Entradas', 'Crema de calabaza y jengibre',
    'Calabaza asada, leche de coco y jengibre fresco. Terminada con ají y hojas de lima.',
    890000, 'https://images.unsplash.com/photo-1548943487-a2e4e43b4853?w=1200&q=80&fm=webp',
-   null, null, null, array['Vegano', 'Sin TACC'], 10, 3),
+   '/plates/crema.webp', 24, '350 ml · Bowl con plato base', array['Vegano', 'Sin TACC'], 10, 3),
   ('Principales', 'Bife de chorizo con papas rústicas',
    'Corte de 350 g a la parrilla, papas rústicas con romero y sal en escamas.',
    2650000, 'https://images.unsplash.com/photo-1600891964092-4316c288032e?w=1200&q=80&fm=webp',
-   '/models/bife-papas.glb', null, '{"width": 28, "height": 3.9, "depth": 27.7}',
+   '/plates/bife.webp', 28, '350 g · Para 1 persona',
    array['Sin TACC'], 25, 1),
   ('Principales', 'Hamburguesa doble de la casa',
    'Dos medallones de 120 g, cheddar fundido, cebolla, tomate y lechuga en pan de papa.',
    1890000, 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=1200&q=80&fm=webp',
-   '/models/hamburguesa.glb', null, '{"width": 11, "height": 6.7, "depth": 12}',
+   null, null, null,
    array[]::text[], 18, 2),
   ('Principales', 'Costillas de cerdo glaseadas',
    'Cocción lenta de 8 horas, glaseado de barbacoa ahumada, papas fritas y tomates.',
@@ -56,11 +56,11 @@ from (values
   ('Principales', 'Penne all''arrabbiata',
    'Pasta seca al dente, salsa de tomate picante, ajo y perejil. Parmesano a elección.',
    1480000, 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=1200&q=80&fm=webp',
-   null, null, null, array['Vegetariano'], 15, 4),
+   '/plates/penne.webp', 24, '320 g · Para 1 persona', array['Vegetariano'], 15, 4),
   ('Postres', 'Brownie con helado de crema',
    'Brownie tibio de chocolate semiamargo, dos bochas de helado de crema y salsa de chocolate.',
    920000, 'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=1200&q=80&fm=webp',
-   '/models/brownie.glb', null, '{"width": 12, "height": 3.9, "depth": 11.8}',
+   '/plates/brownie.webp', 18, 'Brownie 7 × 7 cm · 2 bochas',
    array['Vegetariano'], 8, 1),
   ('Postres', 'Panna cotta de frutillas',
    'Crema cocida de vainilla con frutillas frescas maceradas.',
@@ -78,5 +78,5 @@ from (values
    'Con o sin gas. 500 ml.',
    280000, 'https://images.unsplash.com/photo-1523362628745-0c100150b504?w=1200&q=80&fm=webp',
    null, null, null, array['Vegano', 'Sin TACC'], 1, 3)
-) as v(category, name, description, price_cents, image_url, glb, usdz, dims, tags, prep, sort)
+) as v(category, name, description, price_cents, image_url, topdown, plate_cm, portion, tags, prep, sort)
 join public.categories c on c.name = v.category;

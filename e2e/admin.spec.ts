@@ -21,7 +21,7 @@ test.afterAll(async () => {
   const { id, venue_name, venue_subtitle, accent_color, currency_symbol, require_table_pin } = venueBefore;
   await admin.from("venue_settings").update({ venue_name, venue_subtitle, accent_color, currency_symbol, require_table_pin }).eq("id", id).throwOnError();
   await admin.from("menu_items").update({ is_available: true }).eq("name", DISH).throwOnError();
-  if (uploaded.length) await admin.storage.from("dish-models").remove(uploaded);
+  if (uploaded.length) await admin.storage.from("dish-images").remove(uploaded);
 });
 
 test("identidad: nombre y color desde /admin se reflejan en vivo en /m/M01", async ({ browser }) => {
@@ -63,47 +63,55 @@ test("stock: Agotado en /admin deshabilita el plato al instante en la carta", as
   await expect(row).not.toContainText("Agotado", { timeout: 5_000 });
 });
 
-test("assets: valida MIME y peso, sube .glb a Storage y abre la vista previa 3D", async ({ browser }) => {
+test("fotos: valida magic bytes y peso, sube la cenital a Storage y previsualiza la escala real", async ({ browser }) => {
   const page = await staffLogin(browser, "/admin", "Administración");
   await page.getByRole("button", { name: `Editar ${DISH}` }).click();
-  const glbFile = page.getByLabel("Archivo para Modelo .glb");
-  const glbAlert = page.getByTestId("asset-glb").getByRole("alert");
+  const topdown = page.getByTestId("asset-topdown");
+  const topdownFile = page.getByLabel("Archivo para Foto cenital (desde arriba, ideal PNG sin fondo o circular)");
 
-  await glbFile.setInputFiles({ name: "falso.glb", mimeType: "model/gltf-binary", buffer: Buffer.from("no soy un modelo") });
-  await expect(glbAlert).toHaveText("No es un .glb válido (glTF binario).");
+  // El navegador dice PNG pero los bytes no lo son
+  await topdownFile.setInputFiles({ name: "falso.png", mimeType: "image/png", buffer: Buffer.from("no soy una imagen") });
+  await expect(topdown.getByRole("alert")).toHaveText("Formato no admitido: usá WebP, JPEG o PNG.");
 
-  const huge = Buffer.alloc(10 * 1024 * 1024 + 1);
-  huge.write("glTF");
-  await glbFile.setInputFiles({ name: "enorme.glb", mimeType: "model/gltf-binary", buffer: huge });
-  await expect(glbAlert).toContainText("el máximo es 10 MB");
+  const huge = Buffer.alloc(4 * 1024 * 1024 + 1);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47]).copy(huge);
+  await topdownFile.setInputFiles({ name: "enorme.png", mimeType: "image/png", buffer: huge });
+  await expect(topdown.getByRole("alert")).toContainText("el máximo es 4 MB");
 
-  const heavy = Buffer.concat([readFileSync("public/models/hamburguesa.glb"), Buffer.alloc(6.5 * 1024 * 1024)]);
-  await page.getByLabel("Archivo para Foto · WebP, JPEG o PNG hasta 3 MB").setInputFiles({
+  await page.getByLabel("Archivo para Foto de carta · WebP, JPEG o PNG hasta 4 MB").setInputFiles({
     name: "plato.gif",
     mimeType: "image/gif",
     buffer: Buffer.from("GIF89a"),
   });
   await expect(page.getByTestId("asset-image").getByRole("alert")).toHaveText("Formato no admitido: usá WebP, JPEG o PNG.");
 
-  await glbFile.setInputFiles({ name: "hamburguesa.glb", mimeType: "", buffer: heavy });
-  const urlInput = page.getByTestId("asset-glb").getByLabel("Modelo .glb · opcional");
-  await expect(urlInput).toHaveValue(/\/storage\/v1\/object\/public\/dish-models\/.+\.glb$/, { timeout: 30_000 });
-  uploaded.push((await urlInput.inputValue()).split("/dish-models/")[1]!);
-  await expect(page.getByTestId("asset-glb")).toContainText("Recomendado < 6 MB");
+  // WebP real con relleno: el tipo sale de los magic bytes aunque el navegador no informe MIME
+  const heavy = Buffer.concat([readFileSync("public/plates/brownie.webp"), Buffer.alloc(2.5 * 1024 * 1024)]);
+  await topdownFile.setInputFiles({ name: "cenital", mimeType: "", buffer: heavy });
+  const urlInput = topdown.getByLabel("Foto cenital (desde arriba, ideal PNG sin fondo o circular) · opcional");
+  await expect(urlInput).toHaveValue(/\/storage\/v1\/object\/public\/dish-images\/.+\.webp$/, { timeout: 30_000 });
+  uploaded.push((await urlInput.inputValue()).split("/dish-images/")[1]!);
+  await expect(topdown).toContainText("Recomendado < 2 MB");
 
-  await page.getByRole("button", { name: "Ver vista previa 3D" }).click();
-  await expect(page.locator("model-viewer")).toHaveCount(1);
-  await expect(page.getByTestId("model-preview")).toHaveAttribute("data-status", "ready", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Guardar plato" }).click();
+  await expect(page.getByText("Cargá el diámetro real del plato para mostrar la foto cenital.")).toBeVisible();
 
-  // Cancelar no guarda la URL nueva, desmonta el visor y borra el archivo huérfano de Storage
+  await expect(page.getByTestId("plate-preview")).toHaveCount(0);
+  await page.getByLabel("Diámetro real del plato (cm)").fill("18");
+  await page.getByLabel("Porción / peso").fill("2 medallones · 240 g");
+  const preview = page.getByTestId("plate-preview");
+  await expect(preview.locator("image")).toHaveAttribute("width", "18");
+  await expect(preview.locator("image")).toHaveAttribute("href", await urlInput.inputValue());
+  await expect(preview.getByText("Plato estándar · 26 cm")).toBeVisible();
+
+  // Cancelar no guarda nada y borra el archivo huérfano de Storage
   await page.getByRole("button", { name: "Cancelar" }).click();
-  await expect(page.locator("model-viewer")).toHaveCount(0);
   const name = uploaded.at(-1)!;
   await expect
-    .poll(async () => (await admin.storage.from("dish-models").list("", { search: name })).data?.length ?? -1, { timeout: 10_000 })
+    .poll(async () => (await admin.storage.from("dish-images").list("", { search: name })).data?.length ?? -1, { timeout: 10_000 })
     .toBe(0);
-  const { data } = await admin.from("menu_items").select("model_glb_url").eq("name", DISH).single().throwOnError();
-  expect(data.model_glb_url).toBe("/models/hamburguesa.glb");
+  const { data } = await admin.from("menu_items").select("topdown_image_url, plate_diameter_cm").eq("name", DISH).single().throwOnError();
+  expect(data).toEqual({ topdown_image_url: null, plate_diameter_cm: null });
 });
 
 test("mesas y QR: un QR por mesa y hoja de impresión limpia", async ({ browser }) => {

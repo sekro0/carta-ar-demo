@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   deleteCategory,
   deleteDish,
@@ -84,12 +84,7 @@ function DishLine({ dish, currency, run, onEdit }: { dish: AdminDish; currency: 
         <p className="truncate font-medium">{dish.name}</p>
         <p className="flex items-center gap-3 font-mono text-xs text-muted-foreground tnum">
           {formatPrice(dish.price_cents, currency)}
-          {dish.model_glb_url && (
-            <span className="flex items-center gap-1 uppercase tracking-[0.12em]">
-              <Box aria-hidden strokeWidth={1.5} className="size-3.5" />
-              3D
-            </span>
-          )}
+          {dish.plate_diameter_cm && <span>Ø {dish.plate_diameter_cm} cm</span>}
         </p>
       </div>
       <button

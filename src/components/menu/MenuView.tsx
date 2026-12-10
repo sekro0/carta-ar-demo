@@ -6,7 +6,7 @@ import type { Dish, TableMenu } from "@/lib/db/menu";
 import { cn } from "@/lib/utils";
 import { DishRow } from "./DishRow";
 import { DishDetailDrawer } from "./DishDetailDrawer";
-import { DishARModal } from "./DishARModal";
+import { DishPlatePreviewModal } from "./DishPlatePreviewModal";
 import { BottomBar } from "./BottomBar";
 import { CartDrawer } from "./CartDrawer";
 import { PinSheet } from "./PinSheet";
@@ -14,21 +14,22 @@ import { CallSheet } from "./CallSheet";
 import { SessionSync } from "./SessionSync";
 import { useTableSession } from "@/stores/table-session";
 
-type Props = { menu: TableMenu; initialArDishId: string | null };
+type Props = { menu: TableMenu; initialPlateDishId: string | null };
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function MenuView({ menu, initialArDishId }: Props) {
+export function MenuView({ menu, initialPlateDishId }: Props) {
   const { venue, table, categories, dishes } = menu;
   const isOpen = useTableSession((s) => s.isOpen);
+  const setSession = useTableSession((s) => s.set);
   const dishesById = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes]);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(categories[0]?.id ?? null);
   const [detailDish, setDetailDish] = useState<Dish | null>(null);
-  const [arDish, setArDish] = useState<Dish | null>(
-    () => dishes.find((d) => d.id === initialArDishId && d.model_glb_url) ?? null,
+  const [plateDish, setPlateDish] = useState<Dish | null>(
+    () => dishes.find((d) => d.id === initialPlateDishId && d.plate_diameter_cm) ?? null,
   );
 
   const tags = useMemo(() => [...new Set(dishes.flatMap((d) => d.dietary_tags))].sort(), [dishes]);
@@ -66,9 +67,9 @@ export function MenuView({ menu, initialArDishId }: Props) {
     setTag(null);
   };
 
-  const openAr = (dish: Dish) => {
+  const openPlate = (dish: Dish) => {
     setDetailDish(null);
-    setArDish(dish);
+    setPlateDish(dish);
   };
 
   return (
@@ -208,18 +209,23 @@ export function MenuView({ menu, initialArDishId }: Props) {
         dish={detailDish && (dishesById.get(detailDish.id) ?? null)}
         currency={venue.currency_symbol}
         onClose={() => setDetailDish(null)}
-        onOpenAr={openAr}
+        onOpenPlate={openPlate}
       />
       <BottomBar dishesById={dishesById} currency={venue.currency_symbol} />
       <CartDrawer dishesById={dishesById} currency={venue.currency_symbol} />
       <PinSheet />
       <CallSheet />
-      <DishARModal
-        dish={arDish}
+      <DishPlatePreviewModal
+        dish={plateDish}
         tableCode={table.code}
+        currency={venue.currency_symbol}
         onClose={() => {
-          setDetailDish(arDish);
-          setArDish(null);
+          setDetailDish(plateDish);
+          setPlateDish(null);
+        }}
+        onNeedPin={() => {
+          setPlateDish(null);
+          setSession({ pinOpen: true });
         }}
       />
     </main>

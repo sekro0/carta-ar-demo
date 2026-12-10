@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { Box } from "lucide-react";
 import type { Dish } from "@/lib/db/menu";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -41,10 +40,9 @@ export function DishRow({ dish, currency, onSelect }: Props) {
           sizes="96px"
           className={cn("object-cover", soldOut && "grayscale")}
         />
-        {dish.model_glb_url && (
-          <span className="absolute bottom-0 left-0 flex items-center gap-1 bg-background px-1.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em]">
-            <Box aria-hidden strokeWidth={1.5} className="size-3" />
-            3D
+        {dish.plate_diameter_cm && (
+          <span className="absolute bottom-0 left-0 bg-background px-1.5 py-1 font-mono text-[10px] tnum">
+            <span className="sr-only">Se puede ver en tu plato, </span>Ø {dish.plate_diameter_cm} cm
           </span>
         )}
       </span>

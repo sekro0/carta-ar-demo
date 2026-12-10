@@ -3,13 +3,14 @@
 import { useId, useRef, useState } from "react";
 import { Upload, X } from "lucide-react";
 import { uploadAsset } from "@/lib/db/admin";
-import { ASSET_RULES, checkAsset, type AssetKind } from "@/lib/validators/admin";
+import { IMAGE_HEAD_BYTES, IMAGE_RULE, checkAsset } from "@/lib/validators/admin";
 import { createClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils";
 import { inputClass } from "./fields";
 
 type Props = {
-  kind: AssetKind;
+  /** Sufijo del data-testid. */
+  name: string;
   label: string;
   value: string;
   onChange: (url: string) => void;
@@ -19,7 +20,7 @@ type Props = {
   optional?: boolean;
 };
 
-export function AssetField({ kind, label, value, onChange, onUploaded, error, optional }: Props) {
+export function AssetField({ name, label, value, onChange, onUploaded, error, optional }: Props) {
   const inputId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -29,15 +30,15 @@ export function AssetField({ kind, label, value, onChange, onUploaded, error, op
   const onFile = async (file: File) => {
     setProblem(null);
     setWarning(null);
-    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-    const check = checkAsset(kind, file, head);
+    const head = new Uint8Array(await file.slice(0, IMAGE_HEAD_BYTES).arrayBuffer());
+    const check = checkAsset(file, head);
     if (!check.ok) {
       setProblem(check.error);
       return;
     }
     setBusy(true);
     try {
-      const url = await uploadAsset(createClient(), kind, file, check.contentType);
+      const url = await uploadAsset(createClient(), file, check.contentType, check.ext);
       onUploaded?.(url);
       onChange(url);
       setWarning(check.warning);
@@ -49,13 +50,13 @@ export function AssetField({ kind, label, value, onChange, onUploaded, error, op
   };
 
   return (
-    <div className="grid content-start gap-2" data-testid={`asset-${kind}`}>
+    <div className="grid content-start gap-2" data-testid={`asset-${name}`}>
       <label htmlFor={inputId} className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
         {label}
         {optional && " · opcional"}
       </label>
       <div className="flex gap-2">
-        {kind === "image" && value && (
+        {value && (
           // eslint-disable-next-line @next/next/no-img-element -- miniatura de un asset arbitrario recién subido
           <img src={value} alt="" className="size-12 shrink-0 border border-border object-cover" />
         )}
@@ -63,7 +64,7 @@ export function AssetField({ kind, label, value, onChange, onUploaded, error, op
           id={inputId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={kind === "image" ? "https://…" : `/models/plato.${kind}`}
+          placeholder="https://…"
           className={cn(inputClass, "min-w-0 font-mono text-xs")}
         />
         <button
@@ -88,7 +89,7 @@ export function AssetField({ kind, label, value, onChange, onUploaded, error, op
         <input
           ref={fileRef}
           type="file"
-          accept={ASSET_RULES[kind].accept}
+          accept={IMAGE_RULE.accept}
           className="sr-only"
           tabIndex={-1}
           aria-label={`Archivo para ${label}`}

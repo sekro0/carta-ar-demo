@@ -9,10 +9,10 @@ import { loadHub, type HubStatus } from "@/lib/db/hub";
 import { cn } from "@/lib/utils";
 
 const VIEWS = [
-  { href: "/m/M01", label: "Vista comensal", detail: "Carta 3D/AR, carrito y llamado · Mesa 01" },
+  { href: "/m/M01", label: "Vista comensal", detail: "Carta, Ver en tu plato, carrito y llamado · Mesa 01" },
   { href: "/staff", label: "Panel de salón", detail: "Mesas, llamados con SLA y retiros" },
   { href: "/kds", label: "Pantalla de cocina", detail: "Comandas en vivo por antigüedad" },
-  { href: "/admin", label: "Panel admin", detail: "Carta, assets 3D, QRs e identidad" },
+  { href: "/admin", label: "Panel admin", detail: "Carta, fotos cenitales, QRs e identidad" },
 ];
 
 export function HubLive({ initial }: { initial: HubStatus }) {
