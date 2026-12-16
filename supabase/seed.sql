@@ -1,5 +1,5 @@
 -- Seed neutral para demo presencial. Idempotente sobre una base recién migrada.
-insert into public.venue_settings (venue_name, venue_subtitle) values ('Carta Digital', 'Salón Principal');
+insert into public.venue_settings (venue_name, venue_subtitle, service_mode) values ('Carta Digital', 'Salón Principal', 'assisted');
 
 insert into public.tables (code, label, zone, seats, sort_order) values
   ('M01', 'Mesa 01', 'Salón', 4, 1),

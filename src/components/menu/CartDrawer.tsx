@@ -18,15 +18,24 @@ export function CartDrawer({ dishesById, currency }: Props) {
   const count = useTableSession((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const orders = useTableSession((s) => s.orders.length);
   const set = useTableSession((s) => s.set);
+  const assisted = useTableSession((s) => s.assisted);
 
   return (
     <Drawer open={open} onOpenChange={(o) => set({ cartOpen: o })}>
       <DrawerContent className="theme-editorial mx-auto h-[92dvh] max-h-[92dvh] w-full max-w-[430px] rounded-t-[6px] border-border bg-background text-foreground data-[vaul-drawer-direction=bottom]:max-h-[92dvh]">
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="px-5 pt-3">
-            <DrawerTitle className="font-display text-[2rem] leading-none font-normal">Mi mesa</DrawerTitle>
-            <DrawerDescription className="sr-only">Pedido compartido de la mesa y seguimiento de lo enviado a cocina.</DrawerDescription>
-            <div role="tablist" aria-label="Mi mesa" className="mt-4 grid grid-cols-2 border-b border-border">
+            <DrawerTitle className="font-display text-[2rem] leading-none font-normal">
+              {assisted ? "Mi selección" : "Mi mesa"}
+            </DrawerTitle>
+            {assisted ? (
+              <DrawerDescription className="mt-2 border-b border-border pb-4 text-sm text-muted-foreground">
+                Mostrale esta lista al mozo o llamalo cuando estén listos.
+              </DrawerDescription>
+            ) : (
+              <DrawerDescription className="sr-only">Pedido compartido de la mesa y seguimiento de lo enviado a cocina.</DrawerDescription>
+            )}
+            {!assisted && <div role="tablist" aria-label="Mi mesa" className="mt-4 grid grid-cols-2 border-b border-border">
               {(
                 [
                   ["cart", `Por pedir · ${count}`],
@@ -54,9 +63,9 @@ export function CartDrawer({ dishesById, currency }: Props) {
                   />
                 </button>
               ))}
-            </div>
+            </div>}
           </div>
-          {tab === "cart" ? (
+          {assisted || tab === "cart" ? (
             <CartTab dishesById={dishesById} currency={currency} />
           ) : (
             <OrdersTab currency={currency} />
@@ -71,6 +80,9 @@ function CartTab({ dishesById, currency }: Props) {
   const items = useTableSession((s) => s.items);
   const alias = useTableSession((s) => s.alias);
   const sendOrder = useTableSession((s) => s.sendOrder);
+  const assisted = useTableSession((s) => s.assisted);
+  const callWaiter = useTableSession((s) => s.callWaiter);
+  const set = useTableSession((s) => s.set);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
@@ -89,6 +101,14 @@ function CartTab({ dishesById, currency }: Props) {
     setError(r.ok ? null : r.error.message);
   };
 
+  const callToOrder = async () => {
+    setSending(true);
+    const r = await callWaiter("ready_to_order");
+    setSending(false);
+    setError(r.ok ? null : r.error.message);
+    if (r.ok) set({ cartOpen: false });
+  };
+
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
@@ -97,7 +117,7 @@ function CartTab({ dishesById, currency }: Props) {
           <div className="py-10">
             <p className="font-display text-2xl">Todavía no hay nada</p>
             <p className="mt-2 max-w-[32ch] text-sm leading-relaxed text-muted-foreground">
-              Elegí un plato de la carta y tocá «Agregar al pedido». Lo verán todos en la mesa.
+              Elegí un plato de la carta y tocá «{assisted ? "Agregar a mi selección" : "Agregar al pedido"}». Lo verán todos en la mesa.
             </p>
           </div>
         ) : (
@@ -130,12 +150,21 @@ function CartTab({ dishesById, currency }: Props) {
           </p>
         )}
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted-foreground">Subtotal</span>
+          <span className="text-sm text-muted-foreground">{assisted ? "Total estimado" : "Subtotal"}</span>
           <span data-testid="cart-total" className="font-mono text-lg tnum">
             {formatPrice(total, currency)}
           </span>
         </div>
-        {confirming ? (
+        {assisted ? (
+          <button
+            type="button"
+            disabled={sending}
+            onClick={callToOrder}
+            className="mt-3 h-12 w-full bg-primary text-sm font-medium text-primary-foreground transition-transform active:scale-[0.99] disabled:opacity-60"
+          >
+            {sending ? "Avisando al mozo" : "Llamar al mozo para pedir"}
+          </button>
+        ) : confirming ? (
           <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
             <button
               type="button"

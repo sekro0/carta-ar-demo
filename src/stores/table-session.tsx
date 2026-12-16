@@ -11,6 +11,8 @@ export type SessionInit = {
   tableCode: string;
   isOpen: boolean;
   pinRequired: boolean;
+  /** Salón asistido: el carrito es "Mi selección" y se llama al mozo en vez de enviar a cocina. */
+  assisted: boolean;
   sessionId: string | null;
   items: CartItem[];
   orders: TableOrder[];

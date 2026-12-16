@@ -4,7 +4,7 @@ import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { resetDemo, saveVenue, type AdminData } from "@/lib/db/admin";
-import { venueSchema, type VenueInput } from "@/lib/validators/admin";
+import { serviceModeOf, venueSchema, type ServiceMode, type VenueInput } from "@/lib/validators/admin";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { onAccent } from "@/lib/color";
@@ -12,6 +12,19 @@ import { Field, PanelTitle, fieldErrors, inputClass } from "./fields";
 import type { Run } from "./AdminBoard";
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
+const MODES: { value: ServiceMode; label: string; hint: string }[] = [
+  {
+    value: "assisted",
+    label: "Salón asistido (Recomendado)",
+    hint: "Los comensales arman su selección y llaman al mozo para pedir. Sin envío directo a cocina.",
+  },
+  {
+    value: "direct",
+    label: "Pedido directo",
+    hint: "Los comensales envían comandas directo a cocina (/kds) desde la mesa.",
+  },
+];
+const SWATCHES = ["#8C2F1B", "#B5562B", "#2F5D3A", "#1F6F8B", "#3B3A6B", "#171614"];
 
 export function IdentityTab({ data, run }: { data: AdminData; run: Run }) {
   const { venue } = data;
@@ -21,6 +34,7 @@ export function IdentityTab({ data, run }: { data: AdminData; run: Run }) {
     accent_color: venue.accent_color,
     currency_symbol: venue.currency_symbol,
     require_table_pin: venue.require_table_pin,
+    service_mode: serviceModeOf(venue.service_mode),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -64,11 +78,49 @@ export function IdentityTab({ data, run }: { data: AdminData; run: Run }) {
                 className={cn(inputClass, "font-mono uppercase")}
               />
             </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Colores sugeridos">
+              {SWATCHES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Usar ${c}`}
+                  aria-pressed={form.accent_color.toUpperCase() === c}
+                  onClick={() => set("accent_color", c)}
+                  className={cn("size-9 border-2", form.accent_color.toUpperCase() === c ? "border-foreground" : "border-transparent")}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
           </Field>
           <Field label="Moneda" hint="Símbolo antes del precio: $, US$, €" error={errors.currency_symbol}>
             <input value={form.currency_symbol} onChange={(e) => set("currency_symbol", e.target.value)} className={cn(inputClass, "font-mono")} />
           </Field>
         </div>
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Modo de operación</legend>
+          {MODES.map((m) => (
+            <label
+              key={m.value}
+              className={cn(
+                "flex min-h-12 cursor-pointer items-start gap-3 border bg-card px-4 py-3 transition-colors",
+                form.service_mode === m.value ? "border-foreground" : "border-border",
+              )}
+            >
+              <input
+                type="radio"
+                name="service_mode"
+                value={m.value}
+                checked={form.service_mode === m.value}
+                onChange={() => set("service_mode", m.value)}
+                className="mt-0.5 size-5 shrink-0 accent-[#2E8B57]"
+              />
+              <span>
+                <span className="block font-medium">{m.label}</span>
+                <span className="block text-xs text-muted-foreground">{m.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <label className="flex min-h-12 items-center gap-3 border border-border bg-card px-4 py-3">
           <input
             type="checkbox"
@@ -103,7 +155,7 @@ export function IdentityTab({ data, run }: { data: AdminData; run: Run }) {
             <div className="mt-6 flex items-center justify-between border-t border-[#E2DDD4] pt-4">
               <span className="font-mono text-sm tnum">{formatPrice(1250000, form.currency_symbol || "$")}</span>
               <span className="px-4 py-2.5 text-sm font-medium" style={{ backgroundColor: accent, color: onAccent(accent) }}>
-                Agregar al pedido
+                {form.service_mode === "assisted" ? "Agregar a mi selección" : "Agregar al pedido"}
               </span>
             </div>
           </div>
@@ -123,8 +175,8 @@ function ResetDemo({ run }: { run: Run }) {
         Escenario de demo
       </h2>
       <p className="text-sm text-muted-foreground">
-        Cierra todas las mesas, borra carritos, comandas y llamados, y deja la Mesa 01 abierta y vacía para la próxima reunión. La
-        carta y la identidad no se tocan.
+        Cierra todas las mesas, borra carritos, comandas y llamados, deja la Mesa 01 abierta y vacía y vuelve al modo Salón asistido
+        para la próxima reunión. La carta y la identidad no se tocan.
       </p>
       <button
         type="button"

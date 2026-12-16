@@ -50,6 +50,7 @@ function DishDetail({
   const pinRequired = useTableSession((s) => s.pinRequired);
   const set = useTableSession((s) => s.set);
   const add = useTableSession((s) => s.add);
+  const assisted = useTableSession((s) => s.assisted);
   const [qty, setQty] = useState(1);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -189,7 +190,7 @@ function DishDetail({
               disabled={busy || !sessionId}
               className="flex h-12 w-full items-center justify-between bg-primary px-4 text-sm font-medium text-primary-foreground transition-[opacity,transform] duration-150 active:scale-[0.99] disabled:opacity-60"
             >
-              <span>{busy ? "Agregando" : "Agregar al pedido"}</span>
+              <span>{busy ? "Agregando" : assisted ? "Agregar a mi selección" : "Agregar al pedido"}</span>
               <span className="font-mono tnum">{formatPrice(dish.price_cents * qty, currency)}</span>
             </button>
           </>

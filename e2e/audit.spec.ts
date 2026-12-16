@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin, desktop, staffLogin, tableByCode } from "./helpers";
+import { admin, desktop, staffLogin, tableByCode, directModeSuite } from "./helpers";
+
+directModeSuite();
 
 // Auditoría Anti-AI Slop y responsive sobre las pantallas reales (corre en el proyecto desktop, cambia el viewport a mano).
 const EMOJI = /\p{Extended_Pictographic}/u;
@@ -115,7 +117,7 @@ test("hub, login y admin: sin overflow en celular ni tablet, consola sin serif",
       await audit(page, `${path} @${width}`);
     }
     await adminPage.setViewportSize({ width, height: 900 });
-    for (const tab of ["Carta y fotos", "Mesas y QR", "Identidad y demo"]) {
+    for (const tab of ["Resumen", "Carta", "Mesas y QR", "Identidad y demo"]) {
       await adminPage.getByRole("tab", { name: tab }).click();
       await audit(adminPage, `/admin ${tab} @${width}`);
     }
@@ -129,7 +131,7 @@ test("hub, login y admin: sin overflow en celular ni tablet, consola sin serif",
     expect(await smallTargets(adminPage), `${path} admin @360: botones < 48px`).toEqual([]);
   }
   await adminPage.setViewportSize({ width: 1024, height: 900 });
-  await adminPage.goto("/admin");
+  await adminPage.goto("/admin#menu");
   await adminPage.getByRole("button", { name: "Nuevo plato" }).click();
   expect(await fontOf(adminPage, "[data-slot=dialog-title]")).toContain("DM Sans");
   await page.goto("/");

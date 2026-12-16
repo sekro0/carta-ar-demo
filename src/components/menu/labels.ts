@@ -1,6 +1,7 @@
 import type { CallType } from "@/lib/validators/session";
 
 export const CALL_LABEL: Record<CallType, string> = {
+  ready_to_order: "Listos para pedir",
   waiter: "Hablar con un mozo",
   bill_cash: "Cuenta · Efectivo",
   bill_card: "Cuenta · Tarjeta",

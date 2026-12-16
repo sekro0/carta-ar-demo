@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, GlassWater, MessageSquare, ReceiptText, UtensilsCrossed } from "lucide-react";
+import { ChevronRight, ClipboardList, GlassWater, MessageSquare, ReceiptText, UtensilsCrossed } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { CallType } from "@/lib/validators/session";
 import { cn } from "@/lib/utils";
 import { useTableSession } from "@/stores/table-session";
 import { CALL_LABEL, CALL_STATUS, callGroup, isActiveCall } from "./labels";
 
+const READY_ACTION = { group: "ready_to_order", label: "Listos para pedir", icon: ClipboardList } as const;
 const ACTIONS = [
   { group: "bill", label: "Pedir la cuenta", icon: ReceiptText },
   { group: "water_ice", label: "Agua o hielo", icon: GlassWater },
@@ -26,6 +27,8 @@ export function CallSheet() {
   const calls = useTableSession((s) => s.calls);
   const set = useTableSession((s) => s.set);
   const callWaiter = useTableSession((s) => s.callWaiter);
+  const assisted = useTableSession((s) => s.assisted);
+  const selected = useTableSession((s) => s.items.reduce((n, i) => n + i.quantity, 0));
   const [billOpen, setBillOpen] = useState(false);
   const [busy, setBusy] = useState<CallType | null>(null);
   const [notice, setNotice] = useState<{ group: string; text: string; error?: boolean } | null>(null);
@@ -61,9 +64,10 @@ export function CallSheet() {
           </DrawerDescription>
 
           <ul className="mt-5 divide-y divide-border border-y border-border">
-            {ACTIONS.map(({ group, label, icon: Icon }) => {
+            {(assisted ? [READY_ACTION, ...ACTIONS] : ACTIONS).map(({ group, label, icon: Icon }) => {
               const active = activeFor(group);
               const isBill = group === "bill";
+              const isReady = group === "ready_to_order";
               return (
                 <li key={group}>
                   <button
@@ -73,8 +77,15 @@ export function CallSheet() {
                     onClick={() => (isBill ? setBillOpen((v) => !v) : send(group as CallType))}
                     className="flex min-h-14 w-full items-center gap-3.5 py-3 text-left transition-colors active:bg-muted/60"
                   >
-                    <Icon aria-hidden strokeWidth={1.5} className="size-5 shrink-0" />
-                    <span className="flex-1 text-[15px]">{label}</span>
+                    <Icon aria-hidden strokeWidth={1.5} className={cn("size-5 shrink-0", isReady && "text-primary")} />
+                    <span className="flex flex-1 flex-col">
+                      <span className={cn("text-[15px]", isReady && "font-medium")}>{label}</span>
+                      {isReady && selected > 0 && (
+                        <span className="font-mono text-xs text-muted-foreground tnum">
+                          {selected} {selected === 1 ? "ítem" : "ítems"} en tu selección
+                        </span>
+                      )}
+                    </span>
                     {active ? (
                       <CallStatus status={active.status} detail={isBill ? CALL_LABEL[active.call_type as CallType] : undefined} />
                     ) : busy && callGroup(busy) === group ? (

@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/types/database";
 
@@ -10,10 +10,20 @@ export const admin = createClient<Database>(
   { auth: { persistSession: false } },
 );
 
+export async function setServiceMode(mode: "assisted" | "direct") {
+  await admin.from("venue_settings").update({ service_mode: mode }).neq("id", "00000000-0000-0000-0000-000000000000").throwOnError();
+}
+
+/** El archivo corre en Pedido directo y deja la base en el default (Salón asistido) al terminar. */
+export function directModeSuite() {
+  test.beforeAll(() => setServiceMode("direct"));
+  test.afterAll(() => setServiceMode("assisted"));
+}
+
 export const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
 export async function tableByCode(code: string) {
-  const { data } = await admin.from("tables").select("id, active_session_id").eq("code", code).single().throwOnError();
+  const { data } = await admin.from("tables").select("id, active_session_id, pos_x, pos_y").eq("code", code).single().throwOnError();
   return data;
 }
 
@@ -29,7 +39,7 @@ export async function resetTable(code: string) {
 export async function joinedPage(browser: Browser, code: string): Promise<Page> {
   const page = await (await browser.newContext(mobile)).newPage();
   await page.goto(`/m/${code}`);
-  await expect(page.getByRole("button", { name: /Pedido de la mesa/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Pedido de la mesa|Mi selección/ })).toBeEnabled();
   return page;
 }
 
@@ -37,7 +47,7 @@ export async function addDish(page: Page, name: string, notes?: string) {
   await page.getByRole("button", { name: new RegExp(name) }).first().click();
   if (notes) await page.getByLabel("Notas para la cocina").fill(notes);
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/session/cart") && r.request().method() === "POST");
-  await page.getByRole("button", { name: /Agregar al pedido/ }).click();
+  await page.getByRole("button", { name: /Agregar al pedido|Agregar a mi selección/ }).click();
   expect((await saved).status()).toBe(201);
 }
 

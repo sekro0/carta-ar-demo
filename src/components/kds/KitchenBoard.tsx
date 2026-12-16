@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Flame, PackageCheck } from "lucide-react";
+import { Flame, Info, PackageCheck } from "lucide-react";
 import { ConsoleHeader } from "@/components/console/ConsoleHeader";
 import { useAlertSound, useLiveData, useNow } from "@/components/console/hooks";
 import { SLA_BORDER, SLA_TEXT, elapsedSeconds, formatElapsed, slaLevel } from "@/components/console/sla";
-import { advanceOrder, loadKitchen, type KitchenOrder } from "@/lib/db/floor";
+import { advanceOrder, loadAssisted, loadKitchen, type KitchenOrder } from "@/lib/db/floor";
 import type { StaffRole } from "@/lib/db/staff";
 import { createClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ export function KitchenBoard({ staff }: { staff: { display_name: string; role: S
       if (table === "orders" && payload.eventType === "INSERT") sound.playCall();
     },
   );
+  const { data: assisted } = useLiveData("kitchen-mode", ["venue_settings"], loadAssisted);
   const [failure, setFailure] = useState<string | null>(null);
 
   const advance = async (order: KitchenOrder) => {
@@ -44,6 +45,12 @@ export function KitchenBoard({ staff }: { staff: { display_name: string; role: S
   return (
     <>
       <ConsoleHeader staff={staff} sound={sound} connected={connected} />
+      {assisted && (
+        <p data-testid="kds-assisted" className="flex items-center gap-2.5 border-b border-border bg-card px-5 py-3 text-sm text-muted-foreground">
+          <Info aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
+          Modo Salón Asistido activo — los pedidos los toma el mozo en mesa. Podés habilitar pedidos directos desde /admin.
+        </p>
+      )}
       {failure && (
         <p role="alert" className="border-b border-status-urgent bg-status-urgent/10 px-5 py-3 text-sm text-status-urgent-ink">
           {failure}

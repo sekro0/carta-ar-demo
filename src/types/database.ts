@@ -342,7 +342,10 @@ export type Database = {
           code: string;
           id: string;
           label: string;
+          pos_x: number | null;
+          pos_y: number | null;
           seats: number;
+          shape: string;
           sort_order: number;
           zone: string;
         };
@@ -352,7 +355,10 @@ export type Database = {
           code: string;
           id?: string;
           label: string;
+          pos_x?: number | null;
+          pos_y?: number | null;
           seats?: number;
+          shape?: string;
           sort_order?: number;
           zone: string;
         };
@@ -361,7 +367,10 @@ export type Database = {
           code?: string;
           id?: string;
           label?: string;
+          pos_x?: number | null;
+          pos_y?: number | null;
           seats?: number;
+          shape?: string;
           sort_order?: number;
           zone?: string;
         };
@@ -381,6 +390,7 @@ export type Database = {
           currency_symbol: string;
           id: string;
           require_table_pin: boolean;
+          service_mode: string;
           updated_at: string;
           venue_name: string;
           venue_subtitle: string;
@@ -391,6 +401,7 @@ export type Database = {
           currency_symbol?: string;
           id?: string;
           require_table_pin?: boolean;
+          service_mode?: string;
           updated_at?: string;
           venue_name?: string;
           venue_subtitle?: string;
@@ -400,6 +411,7 @@ export type Database = {
           currency_symbol?: string;
           id?: string;
           require_table_pin?: boolean;
+          service_mode?: string;
           updated_at?: string;
           venue_name?: string;
           venue_subtitle?: string;

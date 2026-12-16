@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
   const result = await placeOrder(session.id, parsed.data.notes);
   if (result.ok) return NextResponse.json({ order: result.order }, { status: 201 });
   if (result.reason === "session_closed") return forbiddenSession();
+  if (result.reason === "direct_ordering_disabled")
+    return fail(403, "direct_ordering_disabled", "Este local toma los pedidos en mesa: llamá al mozo cuando estén listos.");
   if (result.reason === "empty_cart") return fail(409, "empty_cart", "El pedido de la mesa está vacío.");
   return fail(409, "dish_unavailable", `${result.dish ?? "Un plato"} se agotó. Quitalo para poder enviar el pedido.`);
 }

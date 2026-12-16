@@ -2,29 +2,31 @@
 
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Plus, Printer, Save, Trash2 } from "lucide-react";
-import { deleteTable, saveTable, type AdminData, type AdminTable } from "@/lib/db/admin";
-import { tableSchema } from "@/lib/validators/admin";
+import { Circle, Minus, Plus, Printer, RectangleHorizontal, Square } from "lucide-react";
+import { createTables, deleteTable, moveTable, saveTable, type AdminData, type AdminTable } from "@/lib/db/admin";
+import { tableSchema, type TableInput, type TableShape } from "@/lib/validators/admin";
 import { cn } from "@/lib/utils";
-import { PanelTitle, fieldErrors, inputClass } from "./fields";
+import { ConfirmDelete, Field, PanelTitle, fieldErrors, inputClass } from "./fields";
+import { FloorPlan, asShape, freeSpots, layout } from "@/components/console/FloorPlan";
 import type { Run } from "./AdminBoard";
 
-type Row = { code: string; label: string; zone: string; seats: string; sort_order: string };
-
-const toRow = (t: AdminTable | null, nextOrder: number): Row => ({
-  code: t?.code ?? "",
-  label: t?.label ?? "",
-  zone: t?.zone ?? "Salón",
-  seats: String(t?.seats ?? 4),
-  sort_order: String(t?.sort_order ?? nextOrder),
-});
+const SHAPES: { id: TableShape; label: string; icon: typeof Square }[] = [
+  { id: "square", label: "Cuadrada", icon: Square },
+  { id: "round", label: "Redonda", icon: Circle },
+  { id: "rect", label: "Rectangular", icon: RectangleHorizontal },
+];
 
 export function TablesTab({ data, run }: { data: AdminData; run: Run }) {
-  const [origin, setOrigin] = useState("");
+  // Solo se monta en cliente (el panel pinta skeleton en SSR), así que window existe.
+  const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
   const [printOnly, setPrintOnly] = useState<string | null>(null);
+  const [extraZones, setExtraZones] = useState<string[]>([]);
+  const zones = [...new Set([...data.tables.map((t) => t.zone), ...extraZones])];
+  const [zone, setZone] = useState(zones[0] ?? "Salón");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [newZone, setNewZone] = useState<string | null>(null);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
     const reset = () => setPrintOnly(null);
     window.addEventListener("afterprint", reset);
     return () => window.removeEventListener("afterprint", reset);
@@ -36,27 +38,160 @@ export function TablesTab({ data, run }: { data: AdminData; run: Run }) {
   }, [printOnly]);
 
   const nextOrder = Math.max(0, ...data.tables.map((t) => t.sort_order)) + 1;
+  const inZone = data.tables.filter((t) => t.zone === zone);
+  const selected = data.tables.find((t) => t.id === selectedId) ?? null;
+  const allZones = zones.includes(zone) ? zones : [...zones, zone];
+
+  /** Crea mesas en lugares libres de la zona actual y selecciona la primera. */
+  const addTables = async (n: number, seats: number, shape: TableShape) => {
+    const placed = [...layout(inZone).values()];
+    const spots = freeSpots(placed, n);
+    const rows: TableInput[] = nextCodes(data.tables, n).map((code, i) => ({
+      code,
+      label: labelFor(code),
+      zone,
+      seats,
+      shape,
+      sort_order: nextOrder + i,
+      pos_x: spots[i]!.x,
+      pos_y: spots[i]!.y,
+    }));
+    let ids: string[] = [];
+    const ok = await run(async (db) => {
+      ids = await createTables(db, rows);
+    }, n === 1 ? `${rows[0]!.label} creada: arrastrala a su lugar` : `${n} mesas creadas en ${zone}`);
+    if (ok && ids[0]) setSelectedId(ids[0]);
+  };
 
   return (
     <div className="grid gap-8 p-5 print:p-0">
       <section aria-labelledby="tables-admin-title" className="grid gap-4 print:hidden">
-        <PanelTitle>
-          <span id="tables-admin-title">Mesas</span> <span className="font-mono text-foreground tnum">{data.tables.length}</span>
+        <PanelTitle
+          aside={
+            <button
+              type="button"
+              onClick={() => void addTables(1, 4, "square")}
+              className="flex h-12 items-center gap-2 bg-foreground px-5 text-sm font-semibold text-background active:scale-[0.98]"
+            >
+              <Plus aria-hidden strokeWidth={1.5} className="size-4" />
+              Agregar mesa
+            </button>
+          }
+        >
+          <span id="tables-admin-title">Mapa del local</span> <span className="font-mono text-foreground tnum">{data.tables.length}</span>
         </PanelTitle>
-        <div className="overflow-x-auto border border-border bg-card">
-          <div className="grid min-w-[760px] grid-cols-[110px_1fr_1fr_90px_90px_112px] gap-2 border-b border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-            <span>Código</span>
-            <span>Nombre</span>
-            <span>Zona</span>
-            <span>Asientos</span>
-            <span>Orden</span>
-            <span />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Zonas" className="flex flex-wrap border border-border">
+            {allZones.map((z) => (
+              <button
+                key={z}
+                type="button"
+                role="tab"
+                aria-selected={zone === z}
+                onClick={() => {
+                  setZone(z);
+                  setSelectedId(null);
+                }}
+                className={cn(
+                  "flex h-11 items-center gap-2 px-4 text-sm transition-colors duration-150",
+                  zone === z ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {z}
+                <span className="font-mono text-xs tnum">{data.tables.filter((t) => t.zone === z).length}</span>
+              </button>
+            ))}
           </div>
-          {data.tables.map((t) => (
-            <TableRow key={t.id} table={t} nextOrder={nextOrder} run={run} />
-          ))}
-          <TableRow key={`new-${data.tables.length}`} table={null} nextOrder={nextOrder} run={run} />
+          {newZone === null ? (
+            <button type="button" onClick={() => setNewZone("")} className="flex h-11 items-center gap-2 px-3 text-sm text-muted-foreground hover:text-foreground">
+              <Plus aria-hidden strokeWidth={1.5} className="size-4" />
+              Nueva zona
+            </button>
+          ) : (
+            <form
+              className="flex"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const z = newZone.trim().slice(0, 30);
+                if (z) {
+                  setExtraZones((x) => [...x, z]);
+                  setZone(z);
+                  setSelectedId(null);
+                }
+                setNewZone(null);
+              }}
+            >
+              <input
+                autoFocus
+                value={newZone}
+                onChange={(e) => setNewZone(e.target.value)}
+                onBlur={(e) => !e.target.value.trim() && setNewZone(null)}
+                placeholder="Ej: Terraza, Barra, Patio"
+                aria-label="Nombre de la nueva zona"
+                className={cn(inputClass, "h-11 w-52")}
+              />
+              <button type="submit" className="h-11 border border-l-0 border-border px-4 text-sm">
+                Crear
+              </button>
+            </form>
+          )}
+          <p className="ml-auto flex items-center gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="size-3 rounded-[2px] border-2 border-border" /> Libre
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="size-3 rounded-[2px] border-2 border-status-warn" /> Abierta
+            </span>
+          </p>
         </div>
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid content-start gap-2">
+            <FloorPlan
+              key={zone}
+              zone={zone}
+              tables={inZone}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onMove={(id, p) => void run((db) => moveTable(db, id, p.x, p.y))}
+              testId={(t) => `admin-table-${t.code}`}
+              label={(t) => `${t.label}, ${t.seats} lugares, ${t.active_session_id ? "abierta" : "libre"}. Arrastrá o usá las flechas para moverla.`}
+              look={(t) => ({ box: t.active_session_id ? "border-status-warn" : undefined })}
+              emptyText='Esta zona no tiene mesas. Usá "Agregar mesa" y después arrastrala a su lugar.'
+              minWidth={560}
+            />
+            <p className="text-xs text-muted-foreground">
+              Arrastrá las mesas para ubicarlas como en el local. Tocá una para editarla. Con el teclado: seleccionala y usá las flechas.
+            </p>
+          </div>
+          <aside aria-label="Mesa seleccionada" className="grid content-start gap-4">
+            {selected ? (
+              <TableEditor
+                key={selected.id}
+                table={selected}
+                run={run}
+                onPrint={() => setPrintOnly(selected.id)}
+                onDone={(z) => {
+                  if (z !== zone) setZone(z);
+                }}
+                onDeleted={() => setSelectedId(null)}
+              />
+            ) : (
+              <>
+                <div className="border border-border bg-card p-4 text-sm text-muted-foreground">
+                  Seleccioná una mesa del mapa para cambiar su nombre, lugares, forma o zona.
+                </div>
+                <BulkAdd key={zone} zone={zone} tables={data.tables} onAdd={addTables} />
+              </>
+            )}
+          </aside>
+        </div>
+        <datalist id="table-zones">
+          {allZones.map((z) => (
+            <option key={z} value={z} />
+          ))}
+        </datalist>
       </section>
 
       <section aria-labelledby="qr-title" className="grid gap-4">
@@ -124,58 +259,205 @@ export function TablesTab({ data, run }: { data: AdminData; run: Run }) {
   );
 }
 
-function TableRow({ table, nextOrder, run }: { table: AdminTable | null; nextOrder: number; run: Run }) {
-  const [row, setRow] = useState(() => toRow(table, nextOrder));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: keyof Row, v: string) => setRow((r) => ({ ...r, [k]: v }));
-  const isOpen = Boolean(table?.active_session_id);
+/** Próximos códigos siguiendo el patrón existente (M08 → M09, M10…). */
+export function nextCodes(tables: AdminTable[], n: number) {
+  let prefix = "M";
+  let width = 2;
+  let max = 0;
+  for (const t of tables) {
+    const m = /^([A-Z-]*)(\d+)$/.exec(t.code);
+    if (m && Number(m[2]) >= max) [prefix, width, max] = [m[1]!, m[2]!.length, Number(m[2])];
+  }
+  const taken = new Set(tables.map((t) => t.code));
+  const out: string[] = [];
+  for (let i = max + 1; out.length < n && i < max + 1000; i++) {
+    const code = `${prefix}${String(i).padStart(width, "0")}`;
+    if (code.length <= 8 && !taken.has(code)) out.push(code);
+  }
+  return out;
+}
 
-  const save = async () => {
-    const parsed = tableSchema.safeParse({ ...row, seats: Number(row.seats), sort_order: Number(row.sort_order) });
+const labelFor = (code: string) => {
+  const digits = /(\d+)$/.exec(code)?.[1];
+  return digits ? `Mesa ${digits}` : `Mesa ${code}`;
+};
+
+type Draft = { code: string; label: string; zone: string; seats: number; shape: TableShape };
+
+function TableEditor({
+  table,
+  run,
+  onPrint,
+  onDone,
+  onDeleted,
+}: {
+  table: AdminTable;
+  run: Run;
+  onPrint: () => void;
+  onDone: (zone: string) => void;
+  onDeleted: () => void;
+}) {
+  const initial: Draft = { code: table.code, label: table.label, zone: table.zone, seats: table.seats, shape: asShape(table.shape) };
+  const [draft, setDraft] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const open = Boolean(table.active_session_id);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const movedZone = draft.zone.trim() !== table.zone;
+    const parsed = tableSchema.safeParse({
+      ...draft,
+      sort_order: table.sort_order,
+      // Al cambiar de zona se reubica sola en el plano nuevo.
+      pos_x: movedZone ? null : table.pos_x,
+      pos_y: movedZone ? null : table.pos_y,
+    });
     if (!parsed.success) return setErrors(fieldErrors(parsed.error.issues));
     setErrors({});
-    const ok = await run((db) => saveTable(db, table?.id ?? null, parsed.data), table ? "Mesa actualizada" : "Mesa creada");
-    if (ok && !table) setRow(toRow(null, nextOrder + 1));
+    if (await run((db) => saveTable(db, table.id, parsed.data), `${parsed.data.label} actualizada`)) onDone(parsed.data.zone);
   };
 
-  const cell = cn(inputClass, "h-11 font-mono text-xs");
+  return (
+    <form onSubmit={save} noValidate className="grid gap-4 border border-border bg-card p-4">
+      <div className="flex items-center gap-3">
+        <p className="flex-1 font-mono text-2xl font-semibold tnum">{table.code}</p>
+        <span className="flex items-center gap-2 text-xs">
+          <span aria-hidden className={cn("size-2 rounded-full", open ? "bg-status-warn" : "bg-status-ok")} />
+          {open ? "Abierta ahora" : "Libre"}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Código" error={errors.code}>
+          <input value={draft.code} onChange={(e) => set("code", e.target.value.toUpperCase())} className={cn(inputClass, "font-mono")} />
+        </Field>
+        <Field label="Nombre" error={errors.label}>
+          <input value={draft.label} onChange={(e) => set("label", e.target.value)} className={inputClass} />
+        </Field>
+      </div>
+      <Field label="Zona" error={errors.zone}>
+        <input list="table-zones" value={draft.zone} onChange={(e) => set("zone", e.target.value)} className={inputClass} />
+      </Field>
+      <div className="grid gap-2">
+        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Lugares</span>
+        <div className="flex">
+          <button type="button" aria-label="Un lugar menos" disabled={draft.seats <= 1} onClick={() => set("seats", draft.seats - 1)} className="grid size-12 place-items-center border border-border disabled:opacity-40">
+            <Minus aria-hidden strokeWidth={1.5} className="size-4" />
+          </button>
+          <output aria-live="polite" className="grid h-12 w-16 place-items-center border-y border-border font-mono text-lg tnum">
+            {draft.seats}
+          </output>
+          <button type="button" aria-label="Un lugar más" disabled={draft.seats >= 30} onClick={() => set("seats", draft.seats + 1)} className="grid size-12 place-items-center border border-border disabled:opacity-40">
+            <Plus aria-hidden strokeWidth={1.5} className="size-4" />
+          </button>
+        </div>
+        {errors.seats && <span className="text-xs text-status-urgent-ink">{errors.seats}</span>}
+      </div>
+      <div className="grid gap-2">
+        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Forma</span>
+        <div role="radiogroup" aria-label="Forma de la mesa" className="grid grid-cols-3 gap-2">
+          {SHAPES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={draft.shape === s.id}
+              onClick={() => set("shape", s.id)}
+              className={cn(
+                "grid h-16 place-items-center content-center gap-1 border text-xs",
+                draft.shape === s.id ? "border-foreground text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <s.icon aria-hidden strokeWidth={1.5} className="size-5" />
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={!dirty}
+        className="h-12 bg-foreground text-sm font-semibold text-background active:scale-[0.98] disabled:opacity-40"
+      >
+        {dirty ? "Guardar cambios" : "Sin cambios"}
+      </button>
+      <div className="flex items-center gap-2 border-t border-border pt-4">
+        <button type="button" onClick={onPrint} className="flex h-11 items-center gap-2 border border-border px-3 text-sm hover:border-foreground">
+          <Printer aria-hidden strokeWidth={1.5} className="size-4" />
+          Imprimir su QR
+        </button>
+        <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+          Borrar
+          <ConfirmDelete
+            label={table.code}
+            disabledReason={open ? "Cerrala desde el salón antes de borrarla" : undefined}
+            onConfirm={async () => {
+              if (await run((db) => deleteTable(db, table.id), `${table.label} borrada`)) onDeleted();
+            }}
+          />
+        </span>
+      </div>
+    </form>
+  );
+}
+
+function BulkAdd({ zone, tables, onAdd }: { zone: string; tables: AdminTable[]; onAdd: (n: number, seats: number, shape: TableShape) => Promise<void> }) {
+  const [count, setCount] = useState("4");
+  const [seats, setSeats] = useState("4");
+  const [shape, setShape] = useState<TableShape>("square");
+  const n = Math.min(30, Math.max(0, Math.floor(Number(count)) || 0));
+  const s = Math.floor(Number(seats));
+  const codes = nextCodes(tables, n);
+  const valid = n > 0 && s >= 1 && s <= 30;
+
   return (
     <form
-      data-testid={table ? `admin-table-${table.code}` : "admin-table-new"}
       onSubmit={(e) => {
         e.preventDefault();
-        void save();
+        if (valid) void onAdd(n, s, shape);
       }}
-      className={cn("grid min-w-[760px] grid-cols-[110px_1fr_1fr_90px_90px_112px] items-start gap-2 px-3 py-2", !table && "border-t border-dashed border-border")}
+      className="grid gap-3 border border-border bg-card p-4"
     >
-      <input aria-label="Código" placeholder="M09" value={row.code} onChange={(e) => set("code", e.target.value.toUpperCase())} className={cell} />
-      <input aria-label="Nombre" placeholder="Mesa 09" value={row.label} onChange={(e) => set("label", e.target.value)} className={cn(cell, "font-sans text-sm")} />
-      <input aria-label="Zona" value={row.zone} onChange={(e) => set("zone", e.target.value)} className={cn(cell, "font-sans text-sm")} />
-      <input aria-label="Asientos" inputMode="numeric" value={row.seats} onChange={(e) => set("seats", e.target.value)} className={cn(cell, "tnum")} />
-      <input aria-label="Orden" inputMode="numeric" value={row.sort_order} onChange={(e) => set("sort_order", e.target.value)} className={cn(cell, "tnum")} />
-      <div className="flex gap-1">
-        <button
-          type="submit"
-          aria-label={table ? `Guardar ${table.code}` : "Agregar mesa"}
-          className={cn("grid size-11 place-items-center", table ? "border border-border hover:border-foreground" : "bg-foreground text-background")}
-        >
-          {table ? <Save aria-hidden strokeWidth={1.5} className="size-4" /> : <Plus aria-hidden strokeWidth={1.5} className="size-4" />}
-        </button>
-        {table && (
-          <button
-            type="button"
-            disabled={isOpen}
-            title={isOpen ? "Cerrala desde el salón antes de borrarla" : undefined}
-            aria-label={`Borrar ${table.code}`}
-            onClick={() => run((db) => deleteTable(db, table.id), "Mesa borrada")}
-            className="grid size-11 place-items-center text-muted-foreground hover:text-status-urgent-ink disabled:opacity-30"
-          >
-            <Trash2 aria-hidden strokeWidth={1.5} className="size-4" />
-          </button>
-        )}
+      <p className="text-sm font-semibold">Agregar varias mesas en {zone}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Cantidad
+          <input inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} className={cn(inputClass, "font-mono tnum")} />
+        </label>
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Lugares c/u
+          <input inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value)} className={cn(inputClass, "font-mono tnum")} />
+        </label>
       </div>
-      {Object.keys(errors).length > 0 && (
-        <p className="col-span-full text-xs text-status-urgent-ink">{Object.values(errors).join(" · ")}</p>
+      <div role="radiogroup" aria-label="Forma de las mesas nuevas" className="grid grid-cols-3 gap-2">
+        {SHAPES.map((sh) => (
+          <button
+            key={sh.id}
+            type="button"
+            role="radio"
+            aria-checked={shape === sh.id}
+            aria-label={sh.label}
+            onClick={() => setShape(sh.id)}
+            className={cn("grid h-11 place-items-center border", shape === sh.id ? "border-foreground" : "border-border text-muted-foreground")}
+          >
+            <sh.icon aria-hidden strokeWidth={1.5} className="size-4" />
+          </button>
+        ))}
+      </div>
+      <button
+        type="submit"
+        disabled={!valid}
+        className="flex h-12 items-center justify-center gap-2 border border-foreground text-sm font-semibold disabled:opacity-40"
+      >
+        <Plus aria-hidden strokeWidth={1.5} className="size-4" />
+        Crear {n || ""} mesas
+      </button>
+      {codes.length > 0 && (
+        <p className="font-mono text-xs text-muted-foreground">
+          {codes.slice(0, 5).join(", ")}
+          {codes.length > 5 && ` … ${codes.at(-1)}`}
+        </p>
       )}
     </form>
   );

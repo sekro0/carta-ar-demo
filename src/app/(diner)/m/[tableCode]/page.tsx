@@ -9,6 +9,7 @@ import { listOrders } from "@/lib/db/orders";
 import { listCalls } from "@/lib/db/calls";
 import { TableSessionProvider } from "@/stores/table-session";
 import { onAccent } from "@/lib/color";
+import { serviceModeOf } from "@/lib/validators/admin";
 
 type Props = {
   params: Promise<{ tableCode: string }>;
@@ -48,6 +49,7 @@ async function TableMenu({ params, searchParams }: Props) {
           tableCode: menu.table.code,
           isOpen: menu.table.isOpen,
           pinRequired: menu.venue.require_table_pin,
+          assisted: serviceModeOf(menu.venue.service_mode) === "assisted",
           sessionId,
           items,
           orders,

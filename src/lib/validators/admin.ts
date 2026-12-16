@@ -28,6 +28,9 @@ export const dishSchema = z.object({
 });
 export type DishInput = z.infer<typeof dishSchema>;
 
+export const TABLE_SHAPES = ["square", "round", "rect"] as const;
+export type TableShape = (typeof TABLE_SHAPES)[number];
+
 export const tableSchema = z.object({
   code: z
     .string()
@@ -36,10 +39,18 @@ export const tableSchema = z.object({
     .regex(/^[A-Z0-9-]{1,8}$/, "Código: letras, números o guion (máx. 8)"),
   label: text(40),
   zone: text(30),
-  seats: z.number().int().min(1).max(30),
+  seats: z.number().int().min(1, "Al menos 1 lugar").max(30, "Máximo 30 lugares"),
   sort_order: z.number().int().min(0).max(999),
+  shape: z.enum(TABLE_SHAPES),
+  pos_x: z.number().min(0).max(100).nullable(),
+  pos_y: z.number().min(0).max(100).nullable(),
 });
 export type TableInput = z.infer<typeof tableSchema>;
+
+export const SERVICE_MODES = ["assisted", "direct"] as const;
+export type ServiceMode = (typeof SERVICE_MODES)[number];
+/** Cualquier valor desconocido cae al modo seguro: sin comandas desde la mesa. */
+export const serviceModeOf = (v: string): ServiceMode => (v === "direct" ? "direct" : "assisted");
 
 export const venueSchema = z.object({
   venue_name: text(60),
@@ -47,6 +58,7 @@ export const venueSchema = z.object({
   accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Color hex #RRGGBB"),
   currency_symbol: text(4),
   require_table_pin: z.boolean(),
+  service_mode: z.enum(SERVICE_MODES),
 });
 export type VenueInput = z.infer<typeof venueSchema>;
 

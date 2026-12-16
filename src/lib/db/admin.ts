@@ -9,16 +9,36 @@ export type AdminCategory = Tables<"categories">;
 export type AdminDish = Tables<"menu_items">;
 export type AdminTable = Tables<"tables">;
 export type Venue = Tables<"venue_settings">;
-export type AdminData = { venue: Venue; categories: AdminCategory[]; dishes: AdminDish[]; tables: AdminTable[] };
+export type TodayOrder = { total_cents: number; status: string; order_items: { item_name_snapshot: string; quantity: number }[] };
+export type AdminData = {
+  venue: Venue;
+  categories: AdminCategory[];
+  dishes: AdminDish[];
+  tables: AdminTable[];
+  today: TodayOrder[];
+};
 
 export async function loadAdmin(db: Db): Promise<AdminData> {
-  const [venue, categories, dishes, tables] = await Promise.all([
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const [venue, categories, dishes, tables, today] = await Promise.all([
     db.from("venue_settings").select("*").limit(1).single().throwOnError(),
     db.from("categories").select("*").order("sort_order").order("name").throwOnError(),
     db.from("menu_items").select("*").order("sort_order").order("name").throwOnError(),
     db.from("tables").select("*").order("sort_order").order("code").throwOnError(),
+    db
+      .from("orders")
+      .select("total_cents, status, order_items(item_name_snapshot, quantity)")
+      .gte("created_at", midnight.toISOString())
+      .neq("status", "cancelled")
+      .throwOnError(),
   ]);
-  return { venue: venue.data, categories: categories.data, dishes: dishes.data, tables: tables.data };
+  return { venue: venue.data, categories: categories.data, dishes: dishes.data, tables: tables.data, today: today.data };
+}
+
+/** Reasigna sort_order 0..n según el orden de `ids` (subir/bajar en el panel). */
+export async function reorder(db: Db, table: "categories" | "menu_items", ids: string[]) {
+  await Promise.all(ids.map((id, i) => db.from(table).update({ sort_order: i }).eq("id", id).throwOnError()));
 }
 
 export async function saveCategory(db: Db, id: string | null, values: TablesUpdate<"categories"> & { name: string }) {
@@ -46,6 +66,15 @@ export async function deleteDish(db: Db, id: string) {
 export async function saveTable(db: Db, id: string | null, values: TableInput) {
   if (id) await db.from("tables").update(values).eq("id", id).throwOnError();
   else await db.from("tables").insert(values).throwOnError();
+}
+
+export async function createTables(db: Db, rows: TableInput[]) {
+  const { data } = await db.from("tables").insert(rows).select("id").throwOnError();
+  return data.map((r) => r.id);
+}
+
+export async function moveTable(db: Db, id: string, x: number, y: number) {
+  await db.from("tables").update({ pos_x: x, pos_y: y }).eq("id", id).throwOnError();
 }
 
 export async function deleteTable(db: Db, id: string) {

@@ -5,7 +5,7 @@ import type { Tables } from "@/types/database";
 export type Dish = Tables<"menu_items">;
 
 export type TableMenu = {
-  venue: Pick<Tables<"venue_settings">, "venue_name" | "venue_subtitle" | "accent_color" | "currency_symbol" | "require_table_pin">;
+  venue: Pick<Tables<"venue_settings">, "venue_name" | "venue_subtitle" | "accent_color" | "currency_symbol" | "require_table_pin" | "service_mode">;
   table: { code: string; label: string; zone: string; isOpen: boolean; activeSessionId: string | null };
   categories: Pick<Tables<"categories">, "id" | "name">[];
   dishes: Dish[];
@@ -14,7 +14,7 @@ export type TableMenu = {
 export async function getTableMenu(code: string): Promise<TableMenu | null> {
   const supabase = await createClient();
   const [venue, table, categories, items] = await Promise.all([
-    supabase.from("venue_settings").select("venue_name, venue_subtitle, accent_color, currency_symbol, require_table_pin").limit(1).single().throwOnError(),
+    supabase.from("venue_settings").select("venue_name, venue_subtitle, accent_color, currency_symbol, require_table_pin, service_mode").limit(1).single().throwOnError(),
     supabase.from("tables").select("code, label, zone, active_session_id").eq("code", code.toUpperCase()).maybeSingle().throwOnError(),
     supabase.from("categories").select("id, name").eq("is_active", true).order("sort_order").throwOnError(),
     supabase.from("menu_items").select("*").order("sort_order").throwOnError(),

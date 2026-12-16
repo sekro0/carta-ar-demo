@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { admin, desktop, mobile, staffLogin as login, tableByCode } from "./helpers";
+import { admin, desktop, mobile, staffLogin as login, tableByCode, directModeSuite } from "./helpers";
+
+directModeSuite();
 
 let m02SessionsBefore: string[] = [];
 
@@ -27,6 +29,9 @@ test("flujo completo: abrir M02, pedir y llamar, cocina hasta Listo, entregar y 
 
   // 1. Login del mozo y apertura de M02
   const staff = await login(browser, "/staff", "Salón");
+  const marker = staff.getByTestId("map-table-M02");
+  await expect(marker).toHaveAttribute("data-state", "Libre");
+  await marker.click();
   const tile = staff.getByTestId("table-M02");
   await expect(tile).toHaveAttribute("data-state", "Libre");
   await tile.getByRole("button", { name: "Abrir mesa" }).click();
@@ -62,6 +67,7 @@ test("flujo completo: abrir M02, pedir y llamar, cocina hasta Listo, entregar y 
   await expect(call).toBeVisible({ timeout: 3_000 });
   await expect(call).toContainText("Hablar con un mozo");
   await expect(tile).toHaveAttribute("data-state", "Llamando");
+  await expect(marker).toHaveAttribute("data-state", "Llamando");
   const timer = call.getByTestId("sla-timer");
   await expect(timer).toHaveText(/^\d{2}:\d{2}$/);
   await expect(timer).toHaveAttribute("data-level", "ok");

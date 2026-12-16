@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addDish, admin, joinedPage, resetTable, tableByCode } from "./helpers";
+import { addDish, admin, joinedPage, resetTable, tableByCode, directModeSuite } from "./helpers";
+
+directModeSuite();
 
 test.describe.configure({ mode: "serial" });
 test.beforeEach(({}, info) => test.skip(info.project.name !== "mobile", "flujo de comensal: solo mobile"));

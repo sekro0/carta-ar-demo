@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin } from "./helpers";
+import { admin, directModeSuite } from "./helpers";
+
+directModeSuite();
 
 function watch(page: Page) {
   const errors: string[] = [];

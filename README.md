@@ -2,12 +2,26 @@
 
 Sistema para restaurantes con cuatro partes:
 
-- **`/m/[código]`:** carta para el comensal con **Ver en tu plato** (la foto real del plato, en proporción real, sobre su plato en la cámara), carrito compartido por mesa, envío de pedidos y llamado al mozo.
+- **`/m/[código]`:** carta para el comensal con **Ver en tu plato** (la foto real del plato, en proporción real, sobre su plato en la cámara), selección compartida por mesa y llamado al mozo (o envío de pedidos, según el modo).
 - **`/staff`:** panel de salón.
 - **`/kds`:** pantalla de cocina.
 - **`/admin`:** carta, fotos cenitales, QRs e identidad del local.
 
 El hub `/` sirve para hacer la demo en persona. Está hecho con Next.js 16 (App Router) y Supabase (Postgres, Realtime, Auth y Storage). La especificación completa está en `Plan-completo.md` y las reglas del proyecto en `CLAUDE.md`.
+
+## Modos de operación
+
+Se elige en `/admin` → *Identidad y demo* → **Modo de operación** (`venue_settings.service_mode`) y cambia en vivo en `/m`, `/staff`, `/kds` y `/`.
+
+| | **Salón asistido** (`assisted`, default) | **Pedido directo** (`direct`) |
+|---|---|---|
+| Para | Restaurantes con mozos que cargan la comanda en su POS | Locales que quieren comandas desde la mesa |
+| Comensal | Arma **Mi selección** en grupo (total estimado) y toca **Llamar al mozo para pedir** | Arma el carrito **Mi mesa** y toca **Enviar pedido a cocina**; sigue lo enviado |
+| `/staff` | Llamado prioritario **Listos para pedir** con la pre-selección de la mesa (*Ver selección*). *Listos para retirar* se oculta si no hay nada | Llamados + comandas listas para retirar |
+| `/kds` | Franja: los pedidos los toma el mozo | Comandas en vivo |
+| Servidor | `POST /api/session/order` y la RPC `place_order` responden `403 direct_ordering_disabled` | Comandas atómicas |
+
+**Reiniciar escenario de demo** vuelve siempre a *Salón asistido*.
 
 ## Puesta en marcha local
 
@@ -103,9 +117,9 @@ Sin foto cenital, el visor usa la foto de carta. Funciona, pero solo se ve bien 
 |---|---|---|
 | 0:00–0:20 | Hub en la notebook con el QR grande | "Escanealo con la cámara, como lo haría un cliente." |
 | 0:20–1:00 | En su celular: carta con su nombre → *Bife de chorizo* → **Ver en tu plato** → alinea el aro con su plato | "Esta es la porción real, sobre tu plato. Así se elige sin preguntar." |
-| 1:00–1:30 | Agrega el plato con una nota ("a punto") → **Enviar pedido a cocina** → **Llamar al mozo** | "El pedido llega directo, sin que nadie lo anote." |
-| 1:30–2:10 | Tablet: el llamado suena y el cronómetro corre → **Voy**. En su celular aparece *Mozo en camino* | "El salón ve quién espera y hace cuánto. Ámbar a los 2 minutos, rojo a los 4." |
-| 2:10–2:40 | `/kds`: **Iniciar preparación** → **Marcar listo para retirar** → en la tablet, **Entregado**. Su celular sigue cada paso | "Cocina, salón y cliente ven el mismo estado al instante." |
+| 1:00–1:30 | Agrega el plato a **Mi selección** con una nota ("a punto") → **Llamar al mozo para pedir** | "La mesa decide junta y te llama cuando está lista: cero viajes al vacío." |
+| 1:30–2:10 | Tablet: suena **Listos para pedir**, con *Ver selección* → **Voy**. En su celular aparece *Mozo en camino* | "El mozo llega sabiendo qué eligieron. Ámbar a los 2 minutos, rojo a los 4." |
+| 2:10–2:40 | Opcional: en `/admin` pasá a **Pedido directo**, enviá un pedido y mostrá `/kds` → **Iniciar preparación** → **Marcar listo** → **Entregado** | "Si el local lo prefiere, el pedido va directo a cocina." |
 | 2:40–3:00 | `/admin`: marcá un plato **Agotado** y mostrale que en su carta cambia en vivo. Cerrá: **Cerrar mesa** con el total | "Stock, precios y fotos se cambian sin reimprimir nada." |
 
 Al terminar, **Reiniciar escenario de demo** deja todo listo para la próxima reunión.
@@ -121,7 +135,7 @@ Al terminar, **Reiniciar escenario de demo** deja todo listo para la próxima re
 - [ ] El botón del aro lo oculta y deja solo la comida; *Restablecer tamaño* vuelve al tamaño inicial.
 - [ ] Al cerrar el visor, el indicador de cámara de iOS se apaga al instante.
 - [ ] Si se niega el permiso, aparece la referencia de escala y *Reintentar cámara*.
-- [ ] *Agregar al pedido* desde el visor suma el plato al carrito de la mesa.
+- [ ] *Agregar a mi selección* (o *Agregar al pedido* en Pedido directo) desde el visor suma el plato a la mesa.
 - [ ] Pedido y llamado llegan a `/staff` y `/kds` en menos de 2 s.
 
 **Android (Chrome)**
@@ -139,11 +153,12 @@ Al terminar, **Reiniciar escenario de demo** deja todo listo para la próxima re
 ```bash
 npx tsc --noEmit
 npm run build
-npm run test:e2e   # Playwright contra la base remota; cada test restaura lo que modifica
+npm run test:e2e   # Playwright contra la base remota; cada test restaura lo que modifica y la base queda en Salón asistido
 ```
 
 La suite cubre:
 - Carta, sesiones y carrito compartido.
+- Modos de operación: Salón asistido (selección, 403 en comandas, *Listos para pedir* con pre-selección en `/staff`) y cambio en vivo a Pedido directo desde `/admin`.
 - Pedidos y llamados.
 - Flujo salón → cocina → entrega.
 - Visor *Ver en tu plato*: cámara con dispositivo falso, calibración del aro, apagado de la cámara al cerrar, referencia de escala sin permiso y en desktop, QR `?plato=`.

@@ -13,6 +13,7 @@ import { PinSheet } from "./PinSheet";
 import { CallSheet } from "./CallSheet";
 import { SessionSync } from "./SessionSync";
 import { useTableSession } from "@/stores/table-session";
+import { serviceModeOf } from "@/lib/validators/admin";
 
 type Props = { menu: TableMenu; initialPlateDishId: string | null };
 
@@ -31,6 +32,9 @@ export function MenuView({ menu, initialPlateDishId }: Props) {
   const [plateDish, setPlateDish] = useState<Dish | null>(
     () => dishes.find((d) => d.id === initialPlateDishId && d.plate_diameter_cm) ?? null,
   );
+
+  const assisted = serviceModeOf(venue.service_mode) === "assisted";
+  useEffect(() => setSession({ assisted, ...(assisted && { tableTab: "cart" }) }), [assisted, setSession]);
 
   const tags = useMemo(() => [...new Set(dishes.flatMap((d) => d.dietary_tags))].sort(), [dishes]);
 

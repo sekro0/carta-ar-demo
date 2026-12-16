@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Upload, X } from "lucide-react";
+import { ImageIcon, Upload, X } from "lucide-react";
 import { uploadAsset } from "@/lib/db/admin";
 import { IMAGE_HEAD_BYTES, IMAGE_RULE, checkAsset } from "@/lib/validators/admin";
 import { createClient } from "@/lib/supabase/browser";
@@ -12,6 +12,7 @@ type Props = {
   /** Sufijo del data-testid. */
   name: string;
   label: string;
+  hint?: string;
   value: string;
   onChange: (url: string) => void;
   /** Avisa cada archivo subido a Storage, para que el editor limpie los que no se guarden. */
@@ -20,7 +21,7 @@ type Props = {
   optional?: boolean;
 };
 
-export function AssetField({ name, label, value, onChange, onUploaded, error, optional }: Props) {
+export function AssetField({ name, label, hint, value, onChange, onUploaded, error, optional }: Props) {
   const inputId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -49,43 +50,64 @@ export function AssetField({ name, label, value, onChange, onUploaded, error, op
     }
   };
 
+  const [over, setOver] = useState(false);
+
   return (
     <div className="grid content-start gap-2" data-testid={`asset-${name}`}>
       <label htmlFor={inputId} className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
         {label}
         {optional && " · opcional"}
       </label>
-      <div className="flex gap-2">
-        {value && (
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          const file = e.dataTransfer.files[0];
+          if (file) void onFile(file);
+        }}
+        className={cn(
+          "flex items-center gap-4 border border-dashed p-3 transition-colors duration-150",
+          over ? "border-foreground bg-background" : "border-border",
+        )}
+      >
+        {value ? (
           // eslint-disable-next-line @next/next/no-img-element -- miniatura de un asset arbitrario recién subido
-          <img src={value} alt="" className="size-12 shrink-0 border border-border object-cover" />
+          <img src={value} alt="" className="size-20 shrink-0 border border-border object-cover" />
+        ) : (
+          <span aria-hidden className="grid size-20 shrink-0 place-items-center border border-border text-muted-foreground">
+            <ImageIcon strokeWidth={1.5} className="size-6" />
+          </span>
         )}
-        <input
-          id={inputId}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="https://…"
-          className={cn(inputClass, "min-w-0 font-mono text-xs")}
-        />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => fileRef.current?.click()}
-          className="flex h-12 shrink-0 items-center gap-2 border border-border px-4 text-sm hover:border-foreground disabled:opacity-50"
-        >
-          <Upload aria-hidden strokeWidth={1.5} className="size-4" />
-          {busy ? "Subiendo" : "Subir"}
-        </button>
-        {optional && value && (
-          <button
-            type="button"
-            aria-label={`Quitar ${label}`}
-            onClick={() => onChange("")}
-            className="grid h-12 w-12 shrink-0 place-items-center border border-border hover:border-foreground"
-          >
-            <X aria-hidden strokeWidth={1.5} className="size-4" />
-          </button>
-        )}
+        <div className="grid min-w-0 flex-1 gap-2">
+          <p className="text-xs text-muted-foreground">{busy ? "Subiendo…" : (hint ?? "Arrastrá la imagen acá o elegila desde el equipo.")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+              className="flex h-11 items-center gap-2 border border-border px-4 text-sm hover:border-foreground disabled:opacity-50"
+            >
+              <Upload aria-hidden strokeWidth={1.5} className="size-4" />
+              {busy ? "Subiendo" : value ? "Cambiar foto" : "Subir foto"}
+            </button>
+            {optional && value && (
+              <button
+                type="button"
+                aria-label={`Quitar ${label}`}
+                onClick={() => onChange("")}
+                className="flex h-11 items-center gap-2 px-3 text-sm text-muted-foreground hover:text-foreground"
+              >
+                <X aria-hidden strokeWidth={1.5} className="size-4" />
+                Quitar
+              </button>
+            )}
+          </div>
+        </div>
         <input
           ref={fileRef}
           type="file"
@@ -100,6 +122,13 @@ export function AssetField({ name, label, value, onChange, onUploaded, error, op
           }}
         />
       </div>
+      <input
+        id={inputId}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="o pegá un enlace https://…"
+        className={cn(inputClass, "h-10 min-w-0 font-mono text-xs")}
+      />
       {(problem ?? error) && (
         <p role="alert" className="text-xs text-status-urgent-ink">
           {problem ?? error}

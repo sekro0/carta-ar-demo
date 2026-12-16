@@ -18,6 +18,7 @@ export function BottomBar({ dishesById, currency }: Props) {
   const hasOrders = useTableSession((s) => s.orders.length > 0);
   const calls = useTableSession((s) => s.calls);
   const set = useTableSession((s) => s.set);
+  const assisted = useTableSession((s) => s.assisted);
   const active = calls.filter((c) => isActiveCall(c.status));
 
   const count = items.reduce((n, i) => n + i.quantity, 0);
@@ -33,6 +34,7 @@ export function BottomBar({ dishesById, currency }: Props) {
           className="flex h-11 w-full items-center justify-between border-b border-border px-5 text-left"
         >
           <span className="truncate text-[13px]">
+            {active[0].call_type === "ready_to_order" && active[0].status === "pending" && "Avisamos al mozo · "}
             {CALL_LABEL[active[0].call_type as CallType]}
             {active.length > 1 && <span className="text-muted-foreground"> y {active.length - 1} más</span>}
           </span>
@@ -44,6 +46,43 @@ export function BottomBar({ dishesById, currency }: Props) {
           <Lock aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
           Mesa cerrada. Podés recorrer la carta; para pedir, solicitá la apertura al personal.
         </p>
+      ) : assisted ? (
+        <div className="grid h-16 grid-cols-[1fr_1fr]">
+          {!sessionId && pinRequired ? (
+            <button
+              type="button"
+              onClick={() => set({ pinOpen: true })}
+              className="flex items-center justify-center gap-2 border-r border-border px-4 text-sm active:bg-muted"
+            >
+              <KeyRound aria-hidden strokeWidth={1.5} className="size-[18px]" />
+              Ingresar PIN
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => set({ cartOpen: true, tableTab: "cart" })}
+              disabled={!sessionId}
+              aria-label={`Mi selección: ${count} ${count === 1 ? "ítem" : "ítems"}`}
+              className="flex flex-col items-start justify-center gap-0.5 border-r border-border px-5 text-left transition-colors active:bg-muted disabled:opacity-60"
+            >
+              <span className="text-sm">
+                Mi selección · <span data-testid="cart-count" className="font-mono tnum">{count}</span>
+              </span>
+              <span className="font-mono text-xs text-muted-foreground tnum">
+                {count > 0 ? `${formatPrice(total, currency)} estimado` : "Vacía"}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!sessionId}
+            onClick={() => set({ callOpen: true })}
+            className="flex items-center justify-center gap-2 bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity active:opacity-90 disabled:opacity-60"
+          >
+            <BellRing aria-hidden strokeWidth={1.5} className="size-[18px]" />
+            Llamar al mozo
+          </button>
+        </div>
       ) : (
         <div className="grid h-16 grid-cols-[auto_1fr]">
           <button

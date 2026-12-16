@@ -39,6 +39,12 @@ export function HubLive({ initial }: { initial: HubStatus }) {
             {status.venueName}
           </h1>
           <p className="mt-3 text-lg text-muted-foreground">{status.venueSubtitle}</p>
+          <p
+            data-testid="hub-mode"
+            className="mt-5 inline-flex border border-border px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.16em]"
+          >
+            {status.assisted ? "Salón asistido" : "Pedido directo"}
+          </p>
         </header>
 
         <dl className="grid grid-cols-3 border-y border-border">
@@ -64,6 +70,9 @@ export function HubLive({ initial }: { initial: HubStatus }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{v.label}</span>
                     <span className="block text-sm text-muted-foreground">{v.detail}</span>
+                    {v.href === "/kds" && status.assisted && (
+                      <span className="block text-xs text-muted-foreground/80">Disponible en modo Pedido directo</span>
+                    )}
                   </span>
                   <ArrowUpRight
                     aria-hidden

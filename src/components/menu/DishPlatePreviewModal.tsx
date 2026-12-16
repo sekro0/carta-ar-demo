@@ -310,6 +310,7 @@ function AddToOrder({ dish, onNeedPin }: { dish: Dish; onNeedPin: () => void }) 
   const sessionId = useTableSession((s) => s.sessionId);
   const pinRequired = useTableSession((s) => s.pinRequired);
   const add = useTableSession((s) => s.add);
+  const assisted = useTableSession((s) => s.assisted);
   const [state, setState] = useState<"idle" | "busy" | "added">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -348,7 +349,7 @@ function AddToOrder({ dish, onNeedPin }: { dish: Dish; onNeedPin: () => void }) 
         disabled={state === "busy" || !sessionId}
         className="h-12 bg-primary px-5 text-sm font-medium text-primary-foreground transition-[opacity,transform] duration-150 active:scale-[0.99] disabled:opacity-60"
       >
-        {state === "busy" ? "Agregando" : state === "added" ? "Agregado · sumar otro" : "Agregar al pedido"}
+        {state === "busy" ? "Agregando" : state === "added" ? "Agregado · sumar otro" : assisted ? "Agregar a mi selección" : "Agregar al pedido"}
       </button>
     </div>
   );

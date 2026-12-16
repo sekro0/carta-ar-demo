@@ -6,6 +6,11 @@ Spec completa: `Plan-completo.md`. Ejecutar una fase por vez; frenar en su Gate 
 - `npx tsc --noEmit` y `npm run build` con 0 errores antes de reportar.
 - Prohibido `any` y `@ts-ignore`. Tipos de DB en `src/types/database.ts` (generados con `npx supabase gen types typescript --linked`).
 
+## Modos de operación (`venue_settings.service_mode`)
+- `assisted` (default): el carrito es "Mi selección" y el comensal llama al mozo (`ready_to_order`). Sin comandas desde la mesa: `place_order` y `POST /api/session/order` devuelven 403 `direct_ordering_disabled`.
+- `direct`: carrito "Mi mesa" + "Enviar pedido a cocina" + `/kds`.
+- Leer con `serviceModeOf()` (`src/lib/validators/admin.ts`): un valor desconocido cae a `assisted`. `reset_demo` restaura `assisted`. Specs que envían comandas llaman `directModeSuite()`.
+
 ## Ver en tu plato
 - Visor único: `DishPlatePreviewModal`. Cámara trasera vía `getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })` solo con `(pointer: coarse)`; al cerrar o desmontar, `getTracks().forEach(t => t.stop())` siempre.
 - Sin cámara (desktop o permiso negado): `PlateScaleReference`, un SVG en unidades de cm junto a un plato estándar de 26 cm. La proporción sale de `plate_diameter_cm`, nunca de píxeles a ojo.
